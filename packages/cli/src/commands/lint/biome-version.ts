@@ -19,4 +19,4 @@
  *
  * @internal
  */
-export const BIOME_VERSION = "2.6.8";
+export const BIOME_VERSION = "2.6.9";

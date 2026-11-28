@@ -37,7 +37,7 @@
 		"effect": "catalog:effected",
 		"tsx": "catalog:effected:build",
 		"typescript": "catalog:effected:build",
-		"vitest": "catalog:test"
+		"vitest": "^5.1.0"
 	},
 	"peerDependencies": {
 		"effect": "catalog:effected:peers"

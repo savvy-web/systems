@@ -596,7 +596,7 @@ assert_deny() {
 }
 
 # --- Mode-dependent subcommands (#458) -------------------------------------
-# `config`, `submodule` and `remote` are read-or-write depending on their
+# `config`, `submodule`, `remote` and `tag` are read-or-write depending on their
 # flags/subverb, so the by-name read-ops list cannot classify them. See
 # _repos_clause_is_read in the guard.
 
@@ -714,6 +714,139 @@ assert_deny() {
 	silk_setup "$SILK_TARGET"
 	run_guard_with_command 'git -C .repos/effect remote add mirror https://evil.example/x.git'
 	assert_deny
+	done
+}
+
+# `tag` lists and queries in one form and creates or deletes in another
+# (#926): a read needs a list/query flag or no positional at all, and any
+# write flag denies.
+
+@test "git tag --points-at HEAD against a vendored tree (#926, read): allowed" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag --points-at HEAD'
+	assert_allow
+	done
+}
+
+@test "git tag -l <pattern> against a vendored tree (read): allowed" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command "git -C .repos/effect tag -l 'effect@*'"
+	assert_allow
+	done
+}
+
+@test "bare git tag against a vendored tree (lists): allowed" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag'
+	assert_allow
+	done
+}
+
+@test "git for-each-ref against a vendored tree (read by nature): allowed" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect for-each-ref refs/tags'
+	assert_allow
+	done
+}
+
+@test "git name-rev against a vendored tree (read by nature): allowed" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect name-rev HEAD'
+	assert_allow
+	done
+}
+
+@test "git tag <name> against a vendored tree (creates a tag): deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag foo'
+	assert_deny
+	done
+}
+
+@test "git tag -d against a vendored tree: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag -d foo'
+	assert_deny
+	done
+}
+
+@test "git tag -f <name> <commit> against a vendored tree: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag -f foo HEAD'
+	assert_deny
+	done
+}
+
+@test "git tag -a -m against a vendored tree: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag -a foo -m msg'
+	assert_deny
+	done
+}
+
+@test "a tag list flag does not clear a write flag in the same clause: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag -l -d foo'
+	assert_deny
+	run_guard_with_command 'git -C .repos/effect tag --contains HEAD --delete foo'
+	assert_deny
+	done
+}
+
+# A negation of a list flag puts git back in create mode, and a value option
+# swallows the next word, so neither may clear a tag name (#926 review).
+
+@test "git tag --no-points-at after a --points-at filter creates a tag: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag --points-at HEAD --no-points-at foo'
+	assert_deny
+	run_guard_with_command 'git -C .repos/effect tag --points-at=HEAD --no-points-at foo'
+	assert_deny
+	run_guard_with_command 'git -C .repos/effect tag --no-points-at foo'
+	assert_deny
+	done
+}
+
+@test "git tag with a value option swallowing --list creates a tag: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag --format --list foo'
+	assert_deny
+	run_guard_with_command 'git -C .repos/effect tag --sort --list foo'
+	assert_deny
+	done
+}
+
+@test "git tag with an abbreviated long option (git expands unique prefixes): deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag --form --list foo'
+	assert_deny
+	run_guard_with_command 'git -C .repos/effect tag --points-at HEAD --no-points foo'
+	assert_deny
+	done
+}
+
+@test "git tag list with separate-token value options (read): allowed" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command "git -C .repos/effect tag --sort refname -l 'effect@*'"
+	assert_allow
+	run_guard_with_command "git -C .repos/effect tag --format '%(refname)' --list"
+	assert_allow
+	run_guard_with_command 'git -C .repos/effect tag --points-at HEAD --sort=-creatordate'
+	assert_allow
 	done
 }
 

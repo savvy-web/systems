@@ -16,6 +16,12 @@ describe("e2e: built @savvy-web/pnpm-plugin-silk artifact", () => {
 	const REMOVED_PEER_CATALOGS = ["buildPeers", "docsPeers", "lintPeers", "silkPeers", "testPeers"];
 
 	/**
+	 * The catalogs removed once their last members moved upstream: `@types/bun` out of `build` and
+	 * `silk`, and Vitest out of `test`, whose versions `@vitest-agent/plugin` now owns.
+	 */
+	const REMOVED_CATALOGS = ["build", "build:peers", "silk", "silk:peers", "test", "test:peers"];
+
+	/**
 	 * Toolchain members the kit's `effected:build` catalog owns. Silk serves none of them: a copy
 	 * here drifts from the kit on the first upgrade either side runs alone.
 	 */
@@ -30,12 +36,13 @@ describe("e2e: built @savvy-web/pnpm-plugin-silk artifact", () => {
 		"ink",
 	];
 
-	// Probes `@types/bun`, the member silk owns: the Effect closure and the build toolchain
-	// (ink included) both come from `@effected/pnpm-plugin-effected`, so either would assert
-	// absence, not shape.
-	it("main export exposes the silk and silk:peers catalogs", () => {
-		expect(catalogs.get("silk")?.get("@types/bun")).toMatch(/^[~^]?\d/);
-		expect(catalogs.get("silk:peers")?.get("@types/bun")).toMatch(/^[~^]?\d/);
+	// Probes Biome, a member only silk's lint catalog serves: the Effect closure and the build
+	// toolchain (ink included) both come from `@effected/pnpm-plugin-effected`, so either would
+	// assert absence, not shape.
+	it("main export exposes exactly the docs and lint catalog pairs", () => {
+		expect([...catalogs.keys()].toSorted()).toEqual(["docs", "docs:peers", "lint", "lint:peers"]);
+		expect(catalogs.get("lint")?.get("@biomejs/biome")).toMatch(/^[~^]?\d/);
+		expect(catalogs.get("lint:peers")?.get("@biomejs/biome")).toMatch(/^[~^]?\d/);
 	});
 
 	it("serves none of the kit's effected:build toolchain from any catalog", () => {
@@ -58,9 +65,9 @@ describe("e2e: built @savvy-web/pnpm-plugin-silk artifact", () => {
 	it("built pnpmfile updateConfig injects catalogs, overrides, hoist pattern, and security defaults", async () => {
 		const mod = await import(pathToFileURL(join(pkgRoot, "pnpmfile.mjs")).href);
 		const result = mod.hooks.updateConfig({});
-		expect(result.catalogs.silk["@types/bun"]).toMatch(/^[~^]?\d/);
-		expect(result.catalogs["silk:peers"]["@types/bun"]).toMatch(/^[~^]?\d/);
-		for (const name of REMOVED_PEER_CATALOGS) {
+		expect(result.catalogs.lint["@biomejs/biome"]).toMatch(/^[~^]?\d/);
+		expect(result.catalogs["lint:peers"]["@biomejs/biome"]).toMatch(/^[~^]?\d/);
+		for (const name of [...REMOVED_PEER_CATALOGS, ...REMOVED_CATALOGS]) {
 			expect(result.catalogs[name]).toBeUndefined();
 		}
 		expect(result.publicHoistPattern).toContain("turbo");

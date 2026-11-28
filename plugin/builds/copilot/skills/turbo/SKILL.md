@@ -102,11 +102,12 @@ the tool does not surface.
 
 ## Silk conventions
 
-- pnpm 11.x workspace; catalogs are purpose-scoped — `build`, `docs`, `lint`, `silk`,
-  `test`, each with a `<name>:peers` companion for peer ranges. Reach for the catalog
-  that matches the dependency's role (`tsdown` is `catalog:build`, `vitest` is
-  `catalog:test`); `catalog:silk` is only what has no more specific home. `effect` and
-  `@effect/*` come from `catalog:effected`, supplied by `@effected/pnpm-plugin-effected`.
+- pnpm 12.x workspace; Silk's catalogs are purpose-scoped — only `docs` and `lint`, each
+  with a `<name>:peers` companion for peer ranges (`build`, `silk` and `test` are gone).
+  `effect`, `@effect/*` and `@effected/*` come from `catalog:effected`, and the build
+  toolchain (`tsdown`, `typescript`, `tsx`, …) from `catalog:effected:build` (peers:
+  `catalog:effected:build:peers`), both supplied by `@effected/pnpm-plugin-effected`.
+  Vitest is a literal range matching `@vitest-agent/plugin`'s peers (`^5.1.0`).
 - **Nothing builds on install.** A `workspace:` dependency links to the package directory
   and resolves through its `exports` straight to `src/*.ts`, so no package carries a
   `prepare`, `build:dev` or `dist/dev` link. The root `prepare` stays `husky` and nothing

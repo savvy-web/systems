@@ -61,7 +61,7 @@
 		"fast-check": "^4.11.0",
 		"tsx": "catalog:effected:build",
 		"typescript": "catalog:effected:build",
-		"vitest": "catalog:test"
+		"vitest": "^5.1.0"
 	},
 	"peerDependencies": {
 		"@effected/changesets": "catalog:effected:peers",

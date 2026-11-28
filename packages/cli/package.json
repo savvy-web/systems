@@ -63,7 +63,7 @@
 		"@types/react": "catalog:effected:build",
 		"tsx": "catalog:effected:build",
 		"typescript": "catalog:effected:build",
-		"vitest": "catalog:test"
+		"vitest": "^5.1.0"
 	},
 	"publishConfig": {
 		"access": "public",

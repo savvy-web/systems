@@ -1,6 +1,6 @@
 # Interface
 
-* [@savvy-web/pnpm-plugin-silk catalog names](silk-catalogs.md) - The catalog names a consumer manifest may reference after adding this config dependency, what the plugin hoists, and what a consumer must not assume about catalog contents.
+* [@savvy-web/pnpm-plugin-silk catalog names](silk-catalogs.md) - The catalog names a consumer manifest may reference after adding this config dependency (only docs and lint, each with a :peers companion), what the plugin hoists, and what a consumer must not assume about catalog contents.
 * [@savvy-web/silk export map](silk-shim-exports.md) - The subpath exports a config file imports from @savvy-web/silk: the module shape each shim promises to reproduce, stable independent of how silk-effects implements it.
 * [Copilot plugin marketplace](copilot-plugin-marketplace.md) - The GitHub Copilot marketplace file at .github/plugin/marketplace.json, which lists the silk plugin from plugin/builds/copilot at a pinned commit sha that CI advances on release.
 * [Issue reference grammar](issue-reference-grammar.md) - The single GitHub closing-keyword and #N grammar every call site in this repo parses issue references with, so no two parsers disagree with each other or with GitHub.

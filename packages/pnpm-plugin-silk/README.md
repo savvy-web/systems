@@ -31,12 +31,12 @@ Reference Silk catalogs in your `package.json`:
 ```json
 {
   "devDependencies": {
-    "tsdown": "catalog:build",
-    "typescript": "catalog:build",
-    "vitest": "catalog:test"
+    "@biomejs/biome": "catalog:lint",
+    "lint-staged": "catalog:lint",
+    "@rspress/core": "catalog:docs"
   },
   "peerDependencies": {
-    "typescript": "catalog:build:peers"
+    "@biomejs/biome": "catalog:lint:peers"
   }
 }
 ```
@@ -45,21 +45,18 @@ A catalog supplies the current version for a direct dependency, and its `:peers`
 
 ## Catalogs
 
-Five catalogs ship with the plugin, each paired with a `:peers` variant that carries wider ranges for `peerDependencies`.
+Two catalogs ship with the plugin, each paired with a `:peers` variant that carries the range to declare in `peerDependencies`, which can be wider than the direct-dependency range or the same exact pin.
 
 | Catalog | Peer catalog | Contents |
 | ------- | ------------ | --------- |
-| `build` | `build:peers` | `tsdown`, `rolldown`, `@rsbuild/core`, the `@tsdown/*` add-ons, TypeScript, `tsx`, React and the matching `@types/*` packages |
-| `docs` | `docs:peers` | `@rspress/core` and its sitemap and mermaid plugins, VitePress, Vite, React and the matching `@types/*` packages |
+| `docs` | `docs:peers` | `@rspress/core` and its sitemap and mermaid plugins, VitePress and Vite |
 | `lint` | `lint:peers` | Biome, `@changesets/cli`, commitlint, husky, `lint-staged`, `markdownlint-cli2` and Turborepo |
-| `silk` | `silk:peers` | the shared repo toolchain that has no more specific home: TypeScript, `tsx`, husky, `lint-staged`, `markdownlint-cli2`, React and the `@types/*` packages |
-| `test` | `test:peers` | Vitest and its Istanbul and V8 coverage providers |
 
-Effect is not one of them. `effect`, the whole `@effect/*` family and the `@effected/*` kit come from [`@effected/pnpm-plugin-effected`](https://www.npmjs.com/package/@effected/pnpm-plugin-effected) as the single `catalog:effected`, so a repo that builds on Effect installs that config dependency alongside this one.
+The `build`, `silk` and `test` catalogs are gone. Effect and the build toolchain are not here either. `effect`, the whole `@effect/*` family and the `@effected/*` kit come from [`@effected/pnpm-plugin-effected`](https://www.npmjs.com/package/@effected/pnpm-plugin-effected) as `catalog:effected`. TypeScript, `tsx`, `tsdown`, React and the `@types/*` packages come from its `catalog:effected:build`. A repo that builds on Effect installs that config dependency alongside this one. Vitest's versions follow the peer ranges `@vitest-agent/plugin` declares; until it ships a catalog of its own, write them as plain ranges. Pin `@types/bun` directly.
 
 ## Features
 
-- **Purpose-scoped catalogs** — five catalog pairs keyed by what the dependency is for, rather than one flat list every consumer inherits whole
+- **Purpose-scoped catalogs** — catalog pairs keyed by what the dependency is for, rather than one flat list every consumer inherits whole
 - **Security overrides** — centralized CVE fixes and compatibility pins via `overrides` that propagate to every consuming repository
 - **Build allowlist** — an `allowBuilds` map controls which packages may run install scripts; consuming repos extend it per key
 - **Security defaults** — `strictDepBuilds`, `blockExoticSubdeps` and `minimumReleaseAge` are enforced by default; weakening one triggers a warning

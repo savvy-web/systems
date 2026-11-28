@@ -8,7 +8,7 @@
 # classified by name at all, and listing it either denies every read
 # (`git config --get`) or permits real writes (`git remote set-url`).
 # Those live in `_repos_clause_is_read` in the guard instead — currently
-# `config`, `submodule` and `remote`. `remote` was ON this list and is the
+# `config`, `submodule`, `remote` and `tag`. `remote` was ON this list and is the
 # worked example of the second failure: every `git remote set-url` against a
 # vendored tree passed until it moved.
 status
@@ -22,3 +22,5 @@ blame
 grep
 rev-parse
 describe
+for-each-ref
+name-rev

@@ -126,10 +126,20 @@ and not a place to restate what's already obvious from the layout. Concretely:
   and `startHere` — `orientation.keyPaths` has no tool write path at all, so a
   discovered key path is added by hand-editing the manifest entry's
   `orientation.keyPaths` map directly, note or no note.
+- **Notes are working guidance, not history.** Don't use the note list as a
+  per-pin or per-upgrade log (what broke on this advance, which workarounds
+  were kept or dropped, which alarms were false). Every pin flags earlier-ref
+  notes as stale, so a history note is stale by design, and one per advance
+  soon fills the cap, after which every new note needs a consolidation first. Upgrade history
+  belongs in a file the repository owns and versions: a changelog-style
+  document, its knowledge bundle, or the upgrade's commit and changeset. A
+  skill that asks for a record of each advance should write it there, and at
+  most leave a note for whatever still steers work against the current ref.
 - **The cap is 10 notes per repo, enforced at write time.** Hitting it means
   **consolidate**, not silently fail to add the next one and not delete the
   oldest just to make room. Fold overlapping notes into one, promote whatever
-  has proven durable, then add the new note.
+  has proven durable, move anything historical out to a file the repository
+  owns, then add the new note.
 
 The standing expectation: an agent who spends real effort resolving a wrong
 assumption about a vendored repo leaves a note so the next agent doesn't pay

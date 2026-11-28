@@ -70,20 +70,20 @@
 		"react-dom": "catalog:effected:build",
 		"tsx": "catalog:effected:build",
 		"typescript": "catalog:effected:build",
-		"vitest": "catalog:test"
+		"vitest": "^5.1.0"
 	},
 	"peerDependencies": {
 		"@biomejs/biome": "catalog:lint",
 		"@changesets/cli": "catalog:lint",
 		"@commitlint/cli": "catalog:lint",
 		"@commitlint/config-conventional": "catalog:lint",
-		"@types/bun": "catalog:build",
+		"@types/bun": "^1.4.5",
 		"@types/node": "catalog:effected:build:peers",
 		"@types/react": "catalog:effected:build:peers",
 		"@types/react-dom": "catalog:effected:build:peers",
-		"@vitest/coverage-istanbul": "catalog:test",
-		"@vitest/coverage-v8": "catalog:test",
-		"@vitest/expect": "catalog:test",
+		"@vitest/coverage-istanbul": "^5.1.0",
+		"@vitest/coverage-v8": "^5.1.0",
+		"@vitest/expect": "^5.1.0",
 		"husky": "catalog:lint",
 		"lint-staged": "catalog:lint",
 		"markdownlint-cli2": "catalog:lint",
@@ -93,8 +93,8 @@
 		"tsx": "catalog:effected:build:peers",
 		"turbo": "catalog:lint",
 		"typescript": "catalog:effected:build:peers",
-		"vite": "catalog:test",
-		"vitest": "catalog:test"
+		"vite": "^8.3.0",
+		"vitest": "^5.1.0"
 	},
 	"peerDependenciesMeta": {
 		"@biomejs/biome": {
