@@ -1,5 +1,22 @@
 # @savvy-web/mcp
 
+## 3.6.10
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effect/platform-node | dependency | updated | 4.1.6 | 4.1.6 |
+| @effected/changesets | dependency | updated | 0.7.0 | 0.9.0 |
+| @effected/markdown | dependency | updated | 0.30.0 | 0.32.0 |
+| @effected/markdown-lint | dependency | updated | 0.3.0 | 0.3.2 |
+| @effected/mcp-kit | dependency | updated | 0.15.1 | 0.15.2 |
+| @effected/templates | dependency | updated | 0.20.0 | 0.20.1 |
+| @effected/workspaces | dependency | updated | 0.49.2 | 0.49.2 |
+| @effected/yaml | dependency | updated | 0.30.0 | 0.31.0 |
+| @savvy-web/silk-effects | dependency | updated | 14.0.2 | 14.0.3 |
+| effect | dependency | updated | 4.1.6 | 4.1.6 |
+
 ## 3.6.9
 
 ### Dependencies
