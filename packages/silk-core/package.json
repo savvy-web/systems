@@ -38,7 +38,7 @@
 		"effect": "catalog:effected",
 		"fast-check": "^4.11.0",
 		"typescript": "catalog:effected:build",
-		"vitest": "catalog:test"
+		"vitest": "^5.1.0"
 	},
 	"peerDependencies": {
 		"@effected/templates": "catalog:effected:peers",

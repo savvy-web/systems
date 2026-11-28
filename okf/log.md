@@ -1,5 +1,11 @@
 # Log
 
+## 2026-11-28
+
+* Updated @savvy-web/pnpm-plugin-silk catalog names
+* Updated Spell dependency ranges through purpose-scoped catalogs
+* Updated pnpm-plugin-silk
+
 ## 2026-11-25
 
 * Updated @savvy-web/bundler

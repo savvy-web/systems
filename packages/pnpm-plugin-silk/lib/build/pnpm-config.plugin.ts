@@ -5,28 +5,16 @@ import { PnpmConfigPlugin } from "rolldown-pnpm-config";
 const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 	name: "@savvy-web/pnpm-plugin-silk",
 	catalogs: {
-		// The build chain and toolchain (typescript, tsx, @types/node, react and its types) come from
-		// @effected/pnpm-plugin-effected's effected:build catalog, in every catalog here; only what the kit
-		// does not catalog stays. Its release-age excludes and root hoists for that chain are the kit's too.
-		build: {
-			packages: {
-				"@types/bun": {
-					range: "^1.4.5",
-					peer: "^1.4.5",
-					strategy: "lock",
-				},
-			},
-		},
 		docs: {
 			packages: {
 				"@rspress/core": {
-					range: "^2.1.4",
+					range: "^2.1.5",
 					peer: "^2.1.0",
 					strategy: "lock-minor",
 				},
 				"@rspress/plugin-sitemap": {
-					range: "^2.1.4",
-					peer: "^2.1.4",
+					range: "^2.1.5",
+					peer: "^2.1.5",
 					strategy: "lock",
 				},
 				"rspress-plugin-mermaid": {
@@ -35,8 +23,8 @@ const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 					strategy: "lock",
 				},
 				vite: {
-					range: "^8.3.8",
-					peer: "^8.3.0",
+					range: "^8.4.0",
+					peer: "^8.4.0",
 					strategy: "lock-minor",
 				},
 				vitepress: {
@@ -49,13 +37,13 @@ const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 		lint: {
 			packages: {
 				"@biomejs/biome": {
-					range: "2.6.8",
-					peer: "2.6.8",
+					range: "2.6.9",
+					peer: "2.6.9",
 					strategy: "lock",
 				},
 				"@changesets/cli": {
-					range: "^3.0.3",
-					peer: "^3.0.3",
+					range: "^3.1.0",
+					peer: "^3.1.0",
 					strategy: "lock",
 				},
 				"@commitlint/cli": {
@@ -74,8 +62,8 @@ const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 					strategy: "lock",
 				},
 				"lint-staged": {
-					range: "^17.6.1",
-					peer: "^17.6.1",
+					range: "^17.6.2",
+					peer: "^17.6.2",
 					strategy: "lock",
 				},
 				"markdownlint-cli2": {
@@ -92,49 +80,6 @@ const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 					range: "^2.11.13",
 					peer: "^2.11.13",
 					strategy: "lock",
-				},
-			},
-		},
-		silk: {
-			packages: {
-				"@types/bun": {
-					range: "^1.4.5",
-					peer: "^1.4.5",
-					strategy: "lock",
-				},
-			},
-		},
-		test: {
-			packages: {
-				"@vitest/expect": {
-					range: "^5.1.1",
-					peer: "^5.1.0",
-					strategy: "lock-minor",
-				},
-				"@vitest/coverage-istanbul": {
-					range: "^5.1.1",
-					peer: "^5.1.0",
-					strategy: "lock-minor",
-				},
-				"@vitest/coverage-v8": {
-					range: "^5.1.1",
-					peer: "^5.1.0",
-					strategy: "lock-minor",
-				},
-				vitest: {
-					range: "^5.1.1",
-					peer: "^5.1.0",
-					strategy: "lock-minor",
-				},
-				vite: {
-					range: "^8.3.8",
-					peer: "^8.3.0",
-					strategy: "lock-minor",
-				},
-				"@yarnpkg/cli-dist": {
-					range: "^4.18.1",
-					peer: "^4.18.0",
-					strategy: "lock-minor",
 				},
 			},
 		},

@@ -350,6 +350,34 @@ describe("tool envelope across protocol revisions", () => {
 					}
 				}).pipe(Effect.scoped),
 		);
+
+		// repos_manage's union decode runs inside its handler (McpToolkit.unionHandler),
+		// so its InvalidParams is the handler's own, not the framework's parameter
+		// decode. Since effect 4.1.7 the runtime answers it exactly like a decode
+		// failure: -32602 on 2025-06-18, an isError result on the newer revisions.
+		it.effect(
+			`${revision.label}: repos_manage's handler-raised invalid params is ${revision.invalidParamsAsRpcError ? "a JSON-RPC -32602 error" : "an isError result"}`,
+			() =>
+				Effect.gen(function* () {
+					const dir = yield* fixtureWorkspace();
+					const harness = yield* makeHarness(dir, { protocol: revision.protocol });
+					yield* revision.connect(harness);
+					const outcome = yield* harness.callTool("repos_manage", { action: "pin", name: "foo" });
+					if (revision.invalidParamsAsRpcError) {
+						assert.notStrictEqual(outcome.error, undefined, JSON.stringify(outcome));
+						const error = outcome.error as { readonly code: number; readonly message: string };
+						assert.strictEqual(error.code, -32602);
+						assert.ok(error.message.includes("Invalid parameters for tool 'repos_manage'"), error.message);
+					} else {
+						const result = asResult(outcome);
+						assert.strictEqual(result.isError, true);
+						assert.ok(
+							(result.content[0]?.text ?? "").includes("Invalid parameters for tool 'repos_manage'"),
+							result.content[0]?.text,
+						);
+					}
+				}).pipe(Effect.scoped),
+		);
 	}
 });
 

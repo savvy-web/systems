@@ -1,7 +1,7 @@
 ---
 type: Interface
 title: "@savvy-web/pnpm-plugin-silk catalog names"
-description: "The catalog names a consumer manifest may reference after adding this config dependency, what the plugin hoists, and what a consumer must not assume about catalog contents."
+description: "The catalog names a consumer manifest may reference after adding this config dependency (only docs and lint, each with a :peers companion), what the plugin hoists, and what a consumer must not assume about catalog contents."
 status: stable
 x-okfit-kind: config
 resource: ../../packages/pnpm-plugin-silk/lib/build/pnpm-config.plugin.ts
@@ -9,12 +9,14 @@ tags: [release, build]
 sources:
   - id: pnpm-plugin-silk-architecture
     resource: ../../packages/pnpm-plugin-silk/lib/build/pnpm-config.plugin.ts
+  - id: pnpmfile-contract
+    resource: ../../packages/pnpm-plugin-silk/__test__/e2e/pnpmfile-contract.e2e.test.ts
 generated:
   by: okfit/claude-code
-  at: 2026-11-10T17:22:40Z
+  at: 2026-11-28T20:48:59Z
 x-okfit-integrity:
   generated:
-    body: d5cbb02e0b7761ac
+    body: 4e1b4b7a625facce
   verified:
     by: human:spencer
     at: 2026-11-25T19:23:10Z
@@ -40,11 +42,25 @@ catalog names. `packages/pnpm-plugin-silk/lib/build/pnpm-config.plugin.ts`'s
 truth for every catalog's contents; this concept documents the names and
 guarantees, not the version ranges.[^pnpm-plugin-silk-architecture]
 
-- **`catalog:build`** / **`catalog:build:peers`**
 - **`catalog:docs`** / **`catalog:docs:peers`**
 - **`catalog:lint`** / **`catalog:lint:peers`**
-- **`catalog:silk`** / **`catalog:silk:peers`**
-- **`catalog:test`** / **`catalog:test:peers`**
+
+Those two pairs are the whole set. **`catalog:build`, `catalog:silk` and
+`catalog:test` (and their `:peers`) are gone**, and the removal is
+breaking for a consumer: a manifest that still spells one fails the
+install with `ERR_PNPM_CATALOG_ENTRY_NOT_FOUND_FOR_SPEC`. The pnpmfile
+contract test asserts the built config exposes exactly the `docs` and
+`lint` pairs and none of the removed names.[^pnpmfile-contract] Their
+last members moved out:
+
+- **Vitest** (`vitest`, `@vitest/coverage-istanbul`, `@vitest/coverage-v8`,
+  `@vitest/expect`) is versioned by `@vitest-agent/plugin`'s peer ranges,
+  not by this package. Until vitest-agent publishes a config dependency
+  serving a `catalog:vitest`, write them as a literal range matching those
+  peers (`^5.1.0` today).
+- **`@types/bun`** is catalogued nowhere; pin it directly.
+- **Effect and the toolchain** come from `@effected/pnpm-plugin-effected`,
+  below.
 
 Each `<name>` catalog carries a direct-dependency range; each
 `<name>:peers` companion carries a deliberately looser peer-range literal,
@@ -61,10 +77,7 @@ therefore versions independently of the Silk catalogs. The older
 `@effected/pnpm-plugin-effect`, no longer exist — see
 [`decisions/kit-effect-peers-via-catalog.md`](../decisions/kit-effect-peers-via-catalog.md).[^pnpm-plugin-silk-architecture]
 
-**The build chain and toolchain are in none of these catalogs.**
-`catalog:build` (and `build:peers`) holds only the members the kit does
-not catalog — `@types/bun` today — and `catalog:docs`
-and `catalog:silk` (and their `:peers`) carry no toolchain member either.
+**The build chain and toolchain are in neither catalog.**
 tsdown, rolldown, rolldown-plugin-dts, API Extractor and tsdoc, typescript,
 tsx, `@types/node`, `@types/react`, `@types/react-dom`, react, react-dom,
 `@rsbuild/core` and `@tsdown/exe` come from `catalog:effected:build` (peers
@@ -72,7 +85,7 @@ from `catalog:effected:build:peers`), which `@effected/pnpm-plugin-effected`
 also supplies. This package hoists none of them and repeats none of the
 kit's `minimumReleaseAgeExclude` globs; both are the kit's. A consumer that
 referenced those names through a Silk catalog must move them to
-`catalog:effected:build`, and a consumer that installs `@savvy-web/silk`
+`catalog:effected:build`; and a consumer that installs `@savvy-web/silk`
 without `@effected/pnpm-plugin-effected` is not supported: silk declares
 the toolchain as `catalog:effected:build:peers` peers, so the kit is
 upstream of silk for it (see
@@ -107,6 +120,8 @@ them, or `savvy` disappears from PATH.[^pnpm-plugin-silk-architecture]
 - **Do not assume this plugin supplies the Effect or build-chain catalogs** —
   add `@effected/pnpm-plugin-effected` separately for `catalog:effected`,
   `catalog:effected:build` and their `:peers` companions.
+- **Do not assume this plugin supplies Vitest or `@types/bun`** — neither
+  is in any Silk catalog (see the contract above).
 - **`strategy` values on a catalog package entry (`lock`/`lock-minor`) are
   an upgrade-CLI-only directive** and carry no runtime meaning for a
   consumer's install.
@@ -123,3 +138,4 @@ them, or `savvy` disappears from PATH.[^pnpm-plugin-silk-architecture]
   package.
 
 [^pnpm-plugin-silk-architecture]: `../../packages/pnpm-plugin-silk/lib/build/pnpm-config.plugin.ts`
+[^pnpmfile-contract]: `../../packages/pnpm-plugin-silk/__test__/e2e/pnpmfile-contract.e2e.test.ts`

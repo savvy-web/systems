@@ -348,6 +348,40 @@ _repos_clause_is_read() {
 				*) return 1 ;;
 			esac
 			;;
+		tag)
+			# `git tag` lists with no positional, or with a list/query flag
+			# (`-l <pattern>`, `--points-at <object>`, `--contains <commit>`
+			# ...), whose arguments are positionals that still only read. The
+			# create shape `git tag <name> [<commit>]` carries no flag at all,
+			# so a positional with no list/query flag is a write (#926). Any
+			# write flag denies the clause even beside a read flag, and a
+			# short-flag cluster holding a write letter (`-am`, `-fa`,
+			# `-ukey`) counts as one.
+			local tok after=0 has_read=0 has_positional=0
+			for tok in "${tokens[@]}"; do
+				if [ "$after" -eq 0 ]; then
+					[ "$tok" = "$subcommand" ] && after=1
+					continue
+				fi
+				case "$tok" in
+					--annotate | --sign | --no-sign | --local-user | --local-user=* | --force | --delete | --message | --message=* | --file | --file=* | --edit | --create-reflog | --cleanup | --cleanup=* | --trailer | --trailer=*)
+						return 1
+						;;
+					-l | --list | --points-at | --points-at=* | --contains | --contains=* | --no-contains | --no-contains=* | --merged | --merged=* | --no-merged | --no-merged=* | -n | -n[0-9]* | -v | --verify)
+						has_read=1
+						;;
+					--*) ;;
+					-*)
+						[[ "$tok" == -*[asufdmFe]* ]] && return 1
+						;;
+					*) has_positional=1 ;;
+				esac
+			done
+			if [ "$has_read" -eq 1 ] || [ "$has_positional" -eq 0 ]; then
+				return 0
+			fi
+			return 1
+			;;
 	esac
 	return 1
 }

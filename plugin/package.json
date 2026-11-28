@@ -17,6 +17,6 @@
 		"@savvy-web/silk-core": "workspace:*",
 		"effect": "catalog:effected",
 		"pluginfinity": "^0.4.0",
-		"vitest": "catalog:test"
+		"vitest": "^5.1.0"
 	}
 }

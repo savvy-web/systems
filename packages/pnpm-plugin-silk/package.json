@@ -35,7 +35,7 @@
 		"@types/node": "catalog:effected:build",
 		"rolldown-pnpm-config": "^3.0.5",
 		"typescript": "catalog:effected:build",
-		"vitest": "catalog:test"
+		"vitest": "^5.1.0"
 	},
 	"engines": {
 		"node": ">=24.11.0"
