@@ -1,5 +1,27 @@
 # @savvy-web/cli
 
+## 3.9.4
+
+### Bug Fixes
+
+- `savvy lint` and `savvy check` now write and validate the Biome `2.6.9` JSON schema URL in `biome.json`/`biome.jsonc`, matching silk's Biome peer.
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effect/platform-node | dependency | updated | 4.1.6 | 4.1.6 |
+| @effected/changesets | dependency | updated | 0.7.0 | 0.9.0 |
+| @effected/cli-kit | dependency | updated | 0.31.0 | 0.31.0 |
+| @effected/markdown | dependency | updated | 0.30.0 | 0.32.0 |
+| @effected/markdown-lint | dependency | updated | 0.3.0 | 0.3.2 |
+| @effected/templates | dependency | updated | 0.20.0 | 0.20.1 |
+| @effected/walker | dependency | updated | 0.31.0 | 0.31.0 |
+| @effected/workspaces | dependency | updated | 0.49.2 | 0.49.2 |
+| @effected/yaml | dependency | updated | 0.30.0 | 0.31.0 |
+| @savvy-web/silk-effects | dependency | updated | 14.0.2 | 14.0.3 |
+| effect | dependency | updated | 4.1.6 | 4.1.6 |
+
 ## 3.9.3
 
 ### Dependencies
