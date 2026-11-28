@@ -19,8 +19,8 @@ x-okfit-integrity:
     body: cb30d04e1f4be684
   verified:
     by: human:spencer
-    at: 2026-11-25T19:23:10Z
-    content: c1b1d6d2f3dbda5e
+    at: 2026-11-28T21:38:35Z
+    content: fd83c158eb5268ef
 verified:
   - by: human:spencer
     at: 2026-11-10T15:59:51Z
@@ -30,6 +30,8 @@ verified:
     at: 2026-11-12T03:50:40Z
   - by: human:spencer
     at: 2026-11-25T19:23:10Z
+  - by: human:spencer
+    at: 2026-11-28T21:38:35Z
 ---
 
 # pnpm-plugin-silk

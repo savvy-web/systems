@@ -130,7 +130,7 @@ and not a place to restate what's already obvious from the layout. Concretely:
   per-pin or per-upgrade log (what broke on this advance, which workarounds
   were kept or dropped, which alarms were false). Every pin flags earlier-ref
   notes as stale, so a history note is stale by design, and one per advance
-  fills the cap until each new record pushes the oldest out. Upgrade history
+  soon fills the cap, after which every new note needs a consolidation first. Upgrade history
   belongs in a file the repository owns and versions: a changelog-style
   document, its knowledge bundle, or the upgrade's commit and changeset. A
   skill that asks for a record of each advance should write it there, and at

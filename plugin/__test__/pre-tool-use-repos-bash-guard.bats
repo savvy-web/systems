@@ -803,6 +803,53 @@ assert_deny() {
 	done
 }
 
+# A negation of a list flag puts git back in create mode, and a value option
+# swallows the next word, so neither may clear a tag name (#926 review).
+
+@test "git tag --no-points-at after a --points-at filter creates a tag: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag --points-at HEAD --no-points-at foo'
+	assert_deny
+	run_guard_with_command 'git -C .repos/effect tag --points-at=HEAD --no-points-at foo'
+	assert_deny
+	run_guard_with_command 'git -C .repos/effect tag --no-points-at foo'
+	assert_deny
+	done
+}
+
+@test "git tag with a value option swallowing --list creates a tag: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag --format --list foo'
+	assert_deny
+	run_guard_with_command 'git -C .repos/effect tag --sort --list foo'
+	assert_deny
+	done
+}
+
+@test "git tag with an abbreviated long option (git expands unique prefixes): deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command 'git -C .repos/effect tag --form --list foo'
+	assert_deny
+	run_guard_with_command 'git -C .repos/effect tag --points-at HEAD --no-points foo'
+	assert_deny
+	done
+}
+
+@test "git tag list with separate-token value options (read): allowed" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	run_guard_with_command "git -C .repos/effect tag --sort refname -l 'effect@*'"
+	assert_allow
+	run_guard_with_command "git -C .repos/effect tag --format '%(refname)' --list"
+	assert_allow
+	run_guard_with_command 'git -C .repos/effect tag --points-at HEAD --sort=-creatordate'
+	assert_allow
+	done
+}
+
 @test "a config read in one clause does not clear a config write in a sibling clause" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"

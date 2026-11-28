@@ -357,20 +357,46 @@ _repos_clause_is_read() {
 			# write flag denies the clause even beside a read flag, and a
 			# short-flag cluster holding a write letter (`-am`, `-fa`,
 			# `-ukey`) counts as one.
-			local tok after=0 has_read=0 has_positional=0
+			#
+			# Two traps make the token walk stricter than "spot a read flag":
+			#   - A negation resets list mode, so git falls back to create:
+			#     `git tag --points-at HEAD --no-points-at foo` creates `foo`.
+			#     Every `--no-*` is a write except the two real filters,
+			#     `--no-contains` and `--no-merged`, and a few display toggles.
+			#   - A separate-token value option swallows the next word:
+			#     `git tag --format --list foo` creates `foo`, because `--list`
+			#     is the format string. The value of `--format`, `--sort`,
+			#     `--points-at`, `--contains`, `--no-contains`, `--merged` and
+			#     `--no-merged` is skipped, never classified. git also accepts
+			#     any unique prefix of a long option (`--form`, `--no-points`),
+			#     so a long option it might expand to one of these is unknown
+			#     here: an unrecognized `--x` without `=` denies.
+			local tok after=0 skip=0 has_read=0 has_positional=0
 			for tok in "${tokens[@]}"; do
 				if [ "$after" -eq 0 ]; then
 					[ "$tok" = "$subcommand" ] && after=1
+					continue
+				fi
+				if [ "$skip" -eq 1 ]; then
+					skip=0
 					continue
 				fi
 				case "$tok" in
 					--annotate | --sign | --no-sign | --local-user | --local-user=* | --force | --delete | --message | --message=* | --file | --file=* | --edit | --create-reflog | --cleanup | --cleanup=* | --trailer | --trailer=*)
 						return 1
 						;;
-					-l | --list | --points-at | --points-at=* | --contains | --contains=* | --no-contains | --no-contains=* | --merged | --merged=* | --no-merged | --no-merged=* | -n | -n[0-9]* | -v | --verify)
+					--points-at | --contains | --no-contains | --merged | --no-merged)
+						has_read=1
+						skip=1
+						;;
+					--format | --sort) skip=1 ;;
+					-l | --list | --points-at=* | --contains=* | --no-contains=* | --merged=* | --no-merged=* | -n | -n[0-9]* | -v | --verify)
 						has_read=1
 						;;
-					--*) ;;
+					--format=* | --sort=* | --column | --column=* | --no-column | --ignore-case | --no-ignore-case | --omit-empty | --no-omit-empty | --color | --color=* | --no-color) ;;
+					--no-*) return 1 ;;
+					--*=*) ;;
+					--*) return 1 ;;
 					-*)
 						[[ "$tok" == -*[asufdmFe]* ]] && return 1
 						;;

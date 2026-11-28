@@ -8,4 +8,5 @@
 
 ## Documentation
 
+- The `turbo` skill's Silk conventions now name only the `docs` and `lint` catalogs and send the build toolchain to `catalog:effected:build`, instead of the removed `catalog:build` and `catalog:test`.
 - The `repos` skill now says notes are working guidance, not a per-upgrade history log: every pin marks earlier-ref notes stale and the 10-note cap rotates such records out, so per-advance history belongs in a file the repository owns.

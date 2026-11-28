@@ -13,14 +13,14 @@ sources:
     resource: ../../packages/pnpm-plugin-silk/__test__/e2e/pnpmfile-contract.e2e.test.ts
 generated:
   by: okfit/claude-code
-  at: 2026-11-28T20:48:59Z
+  at: 2026-11-28T21:38:34Z
 x-okfit-integrity:
   generated:
-    body: 4e1b4b7a625facce
+    body: d0ada8fb599f81cb
   verified:
     by: human:spencer
-    at: 2026-11-25T19:23:10Z
-    content: 3376199125eea0c1
+    at: 2026-11-28T21:38:34Z
+    content: b69ac3c148a2cfc8
 verified:
   - by: human:spencer
     at: 2026-11-10T15:59:52Z
@@ -28,6 +28,8 @@ verified:
     at: 2026-11-10T17:22:29Z
   - by: human:spencer
     at: 2026-11-25T19:23:10Z
+  - by: human:spencer
+    at: 2026-11-28T21:38:34Z
 ---
 
 # @savvy-web/pnpm-plugin-silk catalog names
@@ -84,8 +86,9 @@ tsx, `@types/node`, `@types/react`, `@types/react-dom`, react, react-dom,
 from `catalog:effected:build:peers`), which `@effected/pnpm-plugin-effected`
 also supplies. This package hoists none of them and repeats none of the
 kit's `minimumReleaseAgeExclude` globs; both are the kit's. A consumer that
-referenced those names through a Silk catalog must move them to
-`catalog:effected:build`; and a consumer that installs `@savvy-web/silk`
+referenced those names through a Silk catalog must move its direct
+dependencies to `catalog:effected:build` and its peer dependencies to
+`catalog:effected:build:peers`; and a consumer that installs `@savvy-web/silk`
 without `@effected/pnpm-plugin-effected` is not supported: silk declares
 the toolchain as `catalog:effected:build:peers` peers, so the kit is
 upstream of silk for it (see

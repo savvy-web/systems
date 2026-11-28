@@ -45,7 +45,7 @@ A catalog supplies the current version for a direct dependency, and its `:peers`
 
 ## Catalogs
 
-Two catalogs ship with the plugin, each paired with a `:peers` variant that carries wider ranges for `peerDependencies`.
+Two catalogs ship with the plugin, each paired with a `:peers` variant that carries the range to declare in `peerDependencies`, which can be wider than the direct-dependency range or the same exact pin.
 
 | Catalog | Peer catalog | Contents |
 | ------- | ------------ | --------- |
