@@ -33,7 +33,7 @@ describe("tagged errors carry ToolFailure fields", () => {
 			message: ToolFailure.message("turbo failed", remediation),
 			remediation,
 		});
-		expect(error.message).toBe("turbo failed check the task name Try turbo_inspect.");
+		expect(error.message).toBe("turbo failed. check the task name. Try turbo_inspect.");
 		expect(error.remediation).toEqual(remediation);
 		expect(error._tag).toBe("EngineError");
 	});
@@ -60,7 +60,7 @@ describe("McpToolError / engineError", () => {
 	it("engineError keeps the engine tag as source and composes the engine's own message", () => {
 		const error = engineError({ _tag: "TurboError", message: "turbo exited 2" }, { hint: "Run turbo by hand." });
 		expect(error.source).toBe("TurboError");
-		expect(error.message).toBe("turbo exited 2 Run turbo by hand.");
+		expect(error.message).toBe("turbo exited 2. Run turbo by hand.");
 	});
 
 	it("engineError appends the message of an Error cause the engine's one-line rendering omits", () => {
@@ -73,7 +73,7 @@ describe("McpToolError / engineError", () => {
 			{ hint: "Retry." },
 		);
 		expect(error.message).toBe(
-			"Failed to assemble catalogs from hooks @effected/pnpm-plugin-effect: config dependency @effected/pnpm-plugin-effect@0.11.1 is not installed Retry.",
+			"Failed to assemble catalogs from hooks @effected/pnpm-plugin-effect: config dependency @effected/pnpm-plugin-effect@0.11.1 is not installed. Retry.",
 		);
 	});
 
@@ -87,12 +87,14 @@ describe("McpToolError / engineError", () => {
 			},
 			{ hint: "Retry." },
 		);
-		expect(error.message).toBe(`Failed to assemble catalogs from hooks @effected/pnpm-plugin-effect: ${detail} Retry.`);
+		expect(error.message).toBe(
+			`Failed to assemble catalogs from hooks @effected/pnpm-plugin-effect: ${detail}. Retry.`,
+		);
 	});
 
 	it("engineError ignores a non-Error cause", () => {
 		const error = engineError({ _tag: "GitError", message: "git failed", cause: "opaque" }, { hint: "Retry." });
-		expect(error.message).toBe("git failed Retry.");
+		expect(error.message).toBe("git failed. Retry.");
 	});
 });
 
@@ -124,6 +126,6 @@ describe("mapEngineError", () => {
 	it("maps every other engine error to EngineError with the tool's remediation", () => {
 		const error = map({ _tag: "GitError", message: "git failed" });
 		expect(error._tag).toBe("EngineError");
-		expect(error.message).toBe("git failed Retry.");
+		expect(error.message).toBe("git failed. Retry.");
 	});
 });

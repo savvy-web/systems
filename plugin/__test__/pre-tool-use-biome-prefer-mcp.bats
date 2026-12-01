@@ -1,29 +1,136 @@
 #!/usr/bin/env bats
 # __test__/pre-tool-use-biome-prefer-mcp.bats
 #
-# Coverage for hooks/pre-tool-use/biome-prefer-mcp.sh:
+# Coverage for hooks/pre-tool-use/biome-prefer-mcp.sh: a once-per-session
+# reminder, for the main agent only, when a package script whose body runs
+# Biome is started through Bash (`pnpm lint`, `npm run lint:fix`). The script
+# works and the reminder says so; it only points the next fix pass at
+# mcp__plugin_silk_savvy-mcp__biome_check.
 #
-# - The subagent guard added for savvy-web/systems#247: a dispatched
-#   subagent only has mcp__plugin_silk_savvy-mcp__biome_check if its own
-#   tools: allowlist names it. When the envelope carries agent_id (present
-#   only inside a subagent call), the hook must stay silent rather than
-#   nudge the subagent toward a tool it structurally cannot call.
-# - The command-position direct-match matcher added for
-#   savvy-web/systems#248: "biome" appearing as a later argument or inside
-#   a quoted string (e.g. a `gh issue create --body "... biome ..."`) must
-#   NOT trigger the nudge; only an actual invocation in command position
-#   (directly, after a runner keyword, or after a chained-command operator)
-#   should.
+# The hook says NOTHING about a direct Biome invocation (the bare binary, a
+# path-prefixed one, `pnpm exec`, `npx`, or a script literally named `biome`).
+# biome-direct-deny.sh denies those on the same call, and a second hook
+# telling the model when the direct command is fine would contradict the deny
+# (the old nudge did exactly that). The last test pins the two hooks together.
+#
+# - The subagent guard (savvy-web/systems#247): with agent_id in the envelope
+#   the hook stays silent, because a subagent may not have the tool.
+# - The #248 false positives stay silent: "biome" as an argument or inside a
+#   quoted string is not a script that runs Biome.
 
 load common
 
 HOOK="hooks/pre-tool-use/biome-prefer-mcp.sh"
+DENY_HOOK="hooks/pre-tool-use/biome-direct-deny.sh"
 
 silk_file_setup() {
 	common_setup
 }
 
-@test "subagent envelope (agent_id present) + direct biome command: no nudge" {
+# biome_project — a project whose lint scripts run Biome and whose build
+# script does not. It also has a script literally named "biome", so the
+# script-named direct forms would reach the package-script leg if the hook did
+# not skip that name.
+biome_project() {
+	make_project >/dev/null
+	jq -n '{name: "fixture", scripts: {
+		lint: "biome check .",
+		"lint:fix": "biome check --write .",
+		biome: "biome check .",
+		build: "tsc -p ."
+	}}' > "${CLAUDE_PROJECT_DIR}/package.json"
+}
+
+# script_run <fixture> [hook] — run a hook with the fixture's cwd set to the
+# project.
+script_run() {
+	local env_file
+	env_file="$(envelope_with_cwd "$1" "$CLAUDE_PROJECT_DIR")"
+	silk_run "${2:-$HOOK}" "$env_file"
+}
+
+_context() {
+	jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output"
+}
+
+_decision() {
+	jq -r '(.hookSpecificOutput.permissionDecision // .permissionDecision) // empty' <<< "$output"
+}
+
+@test "pnpm lint, a script whose body runs biome: reminder emitted, no decision" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	biome_project
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-lint.json"
+	# Copilot honours no context on PreToolUse: the hook answers {} there.
+	if ! silk_supports context; then assert_hook_noop; continue; fi
+	[ "$status" -eq 0 ]
+	expect_event_name PreToolUse
+	[ "$(_decision)" = "" ]
+	local ctx
+	ctx="$(_context)"
+	[[ "$ctx" == "<reminder>"* ]]
+	[[ "$ctx" == *"mcp__plugin_silk_savvy-mcp__biome_check"* ]]
+	done
+}
+
+@test "the reminder never says when a direct Bash biome command is acceptable" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	biome_project
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-lint.json"
+	if ! silk_supports context; then assert_hook_noop; continue; fi
+	local ctx
+	ctx="$(_context)"
+	[ -n "$ctx" ]
+	[[ "$ctx" != *"Use the Bash biome command"* ]]
+	[[ "$ctx" != *"iome flag"* ]]
+	[[ "$ctx" != *"<important>"* ]]
+	done
+}
+
+@test "npm run lint:fix, 'run'-prefixed script whose body runs biome: reminder emitted" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	biome_project
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-lint-fix.json"
+	if ! silk_supports context; then assert_hook_noop; continue; fi
+	[ "$status" -eq 0 ]
+	[[ "$(_context)" == *"biome_check"* ]]
+	done
+}
+
+@test "pnpm run build, a script whose body does not run biome: silent" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	biome_project
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-build.json"
+	[ "$status" -eq 0 ]
+	[ "$output" = "{}" ]
+	done
+}
+
+@test "pnpm lint in a project with no package.json: silent" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_project >/dev/null
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-lint.json"
+	[ "$status" -eq 0 ]
+	[ "$output" = "{}" ]
+	done
+}
+
+@test "subagent envelope (agent_id present) + pnpm lint: silent" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	biome_project
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-lint-subagent.json"
+	[ "$status" -eq 0 ]
+	[ "$output" = "{}" ]
+	done
+}
+
+@test "subagent envelope (agent_id present) + direct biome command: silent" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
 	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.biome-bash-subagent.json"
@@ -32,223 +139,102 @@ silk_file_setup() {
 	done
 }
 
-@test "main-session envelope (no agent_id) + direct biome command: nudge emitted" {
+@test "the reminder fires at most once per session for the main thread" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.biome-bash-direct.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
+	biome_project
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-lint.json"
 	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	expect_event_name PreToolUse
-	[ "$(jq -r '(.hookSpecificOutput.permissionDecision // .permissionDecision) // empty' <<< "$output")" = "" ]
-	local ctx
-	ctx="$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext)' <<< "$output")"
-	[[ "$ctx" == *"mcp__plugin_silk_savvy-mcp__biome_check"* ]]
-	done
-}
-
-@test "main-session envelope, grep command that only mentions 'biome' as a quoted regex string: no nudge (false-positive check)" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.biome-grep-mention.json"
+	[[ "$(_context)" == *"biome_check"* ]]
+	# Second call, same session_id: the marker suppresses it.
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-lint.json"
 	[ "$status" -eq 0 ]
 	[ "$output" = "{}" ]
 	done
 }
 
-@test "main-session envelope, unrelated command: no nudge" {
+@test "a subagent's lint call does not consume the main thread's one-time reminder" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.non-bash-unrelated.json"
-	[ "$status" -eq 0 ]
-	[ "$output" = "{}" ]
-	done
-}
-
-@test "a subagent's biome call does not consume the main thread's one-time nudge marker" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	# Same session_id for both calls: first from a subagent (agent_id set),
-	# then from the main thread (agent_id absent). The subagent call must
-	# short-circuit before the once-per-session marker file is written, so
-	# the main-thread call still gets nudged afterward.
-	local session="shared-session-marker-check"
+	biome_project
+	local session="shared-session-$RANDOM"
 	local sub_fixture="${SILK_TMP}/sub-envelope.json"
 	local main_fixture="${SILK_TMP}/main-envelope.json"
-
-	jq --arg sid "$session" '.session_id = $sid' "${FIXTURES_DIR}/pretooluse.biome-bash-subagent.json" > "$sub_fixture"
-	jq --arg sid "$session" '.session_id = $sid' "${FIXTURES_DIR}/pretooluse.biome-bash-direct.json" > "$main_fixture"
-
-	silk_run "$HOOK" "${sub_fixture}"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
+	jq --arg sid "$session" '.session_id = $sid' "${FIXTURES_DIR}/pretooluse.biome-script-lint-subagent.json" > "$sub_fixture"
+	jq --arg sid "$session" '.session_id = $sid' "${FIXTURES_DIR}/pretooluse.biome-script-lint.json" > "$main_fixture"
+	script_run "$sub_fixture"
 	[ "$status" -eq 0 ]
 	[ "$output" = "{}" ]
-
-	silk_run "$HOOK" "${main_fixture}"
-	[ "$status" -eq 0 ]
-	local ctx
-	ctx="$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext)' <<< "$output")"
-	[[ "$ctx" == *"mcp__plugin_silk_savvy-mcp__biome_check"* ]]
-	done
-}
-
-@test "nudge fires at most once per session for the main thread" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.biome-bash-direct.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
+	script_run "$main_fixture"
 	if ! silk_supports context; then assert_hook_noop; continue; fi
 	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
-
-	# Second call, same session_id (same fixture) -> already-nudged marker
-	# exists -> no-op.
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.biome-bash-direct.json"
-	[ "$status" -eq 0 ]
-	[ "$output" = "{}" ]
+	[[ "$(_context)" == *"biome_check"* ]]
 	done
 }
 
-# --- savvy-web/systems#248: command-position matcher --------------------
-
-@test "gh issue create --body mentioning 'biome' in prose: no nudge (#248 repro)" {
+# Direct invocations. biome-direct-deny.sh owns every one of these, so this
+# hook must answer nothing: no context beside the deny.
+@test "direct biome invocations, every spelling: silent (biome-direct-deny owns them)" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.gh-issue-body-mentions-biome.json"
-	[ "$status" -eq 0 ]
-	[ "$output" = "{}" ]
+	biome_project
+	local fx
+	for fx in biome-bash-direct pnpm-exec-biome absolute-path-biome chained-cd-biome biome-env-direct \
+		biome-inline-assignment npm-run-biome pnpm-run-biome yarn-biome-no-run; do
+		echo "fixture: $fx"
+		script_run "${FIXTURES_DIR}/pretooluse.${fx}.json"
+		[ "$status" -eq 0 ]
+		[ "$output" = "{}" ]
+	done
 	done
 }
 
-@test "grep biome somefile: no nudge (biome is an argument, not the invoked binary)" {
+@test "'biome' as an argument or inside a quoted string (#248), and unrelated commands: silent" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.grep-biome-argument.json"
-	[ "$status" -eq 0 ]
-	[ "$output" = "{}" ]
+	biome_project
+	local fx
+	for fx in gh-issue-body-mentions-biome biome-grep-mention grep-biome-argument non-bash-unrelated npx-biome-mention; do
+		echo "fixture: $fx"
+		script_run "${FIXTURES_DIR}/pretooluse.${fx}.json"
+		[ "$status" -eq 0 ]
+		[ "$output" = "{}" ]
+	done
 	done
 }
 
-@test "biome check .: nudge emitted (still matches — regression guard)" {
+# The two Biome hooks run on the same Bash call. For one command the model
+# must get a deny or a reminder, never both: the old nudge told it when the
+# direct command was fine while the deny refused it.
+@test "no command gets both a deny and a reminder" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.biome-bash-direct.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
+	biome_project
+	local fx env_file denied ctx denies=0 reminders=0
+	for fx in biome-bash-direct pnpm-exec-biome absolute-path-biome chained-cd-biome biome-env-direct \
+		biome-inline-assignment npm-run-biome pnpm-run-biome yarn-biome-no-run npx-biome-mention \
+		biome-script-lint biome-script-lint-fix biome-script-build; do
+		echo "fixture: $fx"
+		# A fresh session id each time, so the once-per-session marker never
+		# hides a reminder.
+		env_file="${SILK_TMP}/pair-${fx}.json"
+		jq --arg sid "pair-$fx-$RANDOM" --arg d "$CLAUDE_PROJECT_DIR" '.session_id = $sid | .cwd = $d' \
+			"${FIXTURES_DIR}/pretooluse.${fx}.json" > "$env_file"
+		silk_run "$DENY_HOOK" "$env_file"
+		[ "$status" -eq 0 ]
+		denied="$(_decision)"
+		silk_run "$HOOK" "$env_file"
+		[ "$status" -eq 0 ]
+		ctx="$(_context)"
+		if [ "$denied" = "deny" ]; then
+			denies=$((denies + 1))
+			[ -z "$ctx" ]
+		fi
+		if [ -n "$ctx" ]; then reminders=$((reminders + 1)); fi
 	done
-}
-
-@test "pnpm exec biome check: nudge emitted (still matches — regression guard)" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.pnpm-exec-biome.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
-	done
-}
-
-@test "absolute-path biome invocation: nudge emitted (still matches — regression guard)" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.absolute-path-biome.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
-	done
-}
-
-@test "cd foo && biome check .: nudge emitted (chained command, still matches — regression guard)" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.chained-cd-biome.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
-	done
-}
-
-# --- savvy-web/systems#250: env / VAR= / runner-peeling coverage --------
-#
-# _biome_segment_invokes_biome's peeling loop (env, inline VAR=value, and
-# pnpm|npm|yarn|bun optionally-followed-by-run) was the least-obviously-
-# correct part of the matcher and had no dedicated tests before this PR.
-
-@test "env biome check .: nudge emitted (leading 'env' is peeled)" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.biome-env-direct.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
-	done
-}
-
-@test "FOO=bar biome check .: nudge emitted (inline VAR=value assignment is peeled)" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.biome-inline-assignment.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
-	done
-}
-
-# npm run biome / pnpm run biome / yarn biome: the matcher's docstring
-# explicitly documents peeling "pnpm/npm/yarn/bun optionally followed by
-# run" as one of the accepted runner-keyword forms (see the "1. Direct
-# invocation" comment above), so a script literally NAMED "biome" is
-# intentionally treated as a direct match here -- this is distinct from,
-# and does not disturb, branch 2 below (which inspects the package.json
-# script BODY for scripts not literally named "biome").
-#
-# Nuance worth flagging rather than silently cementing: `npm run biome`
-# runs a package.json script named "biome", not the biome binary directly.
-# In the common convention (`"biome": "biome check --write ."`) that
-# script's body does invoke the real biome binary, so nudging is the
-# right call in the overwhelmingly likely case. But nothing here confirms
-# the script body actually shells out to biome -- a script named "biome"
-# that does something unrelated would still nudge. This asserts the
-# matcher's actual (documented) intent; if a false-positive on a
-# non-biome "biome"-named script ever surfaces in practice, that's a
-# follow-up worth its own decision, not something to silently "fix" here.
-@test "npm run biome: nudge emitted (script literally named 'biome' -- documented runner-keyword peel, see comment above)" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.npm-run-biome.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
-	done
-}
-
-@test "pnpm run biome: nudge emitted (same runner-keyword peel as npm run biome)" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.pnpm-run-biome.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
-	done
-}
-
-@test "yarn biome (no 'run' keyword): nudge emitted (bare 'pnpm|npm|yarn|bun <script>' form is also peeled)" {
-	for SILK_TARGET in $SILK_TARGETS; do
-	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.yarn-biome-no-run.json"
-	# Copilot honours no context on PreToolUse: the hook answers {} there.
-	if ! silk_supports context; then assert_hook_noop; continue; fi
-	[ "$status" -eq 0 ]
-	[[ "$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext) // empty' <<< "$output")" == *"biome_check"* ]]
+	# Controls: the loop saw real denies, and on a host with PreToolUse context
+	# it saw real reminders, so the pairing check above could have failed.
+	[ "$denies" -ge 6 ]
+	if silk_supports context; then [ "$reminders" -ge 2 ]; fi
 	done
 }

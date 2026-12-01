@@ -33,11 +33,11 @@
 	},
 	"devDependencies": {
 		"@effect/vitest": "catalog:effected",
-		"@types/node": "catalog:effected:build",
+		"@types/node": "catalog:effected",
 		"effect": "catalog:effected",
-		"tsx": "catalog:effected:build",
-		"typescript": "catalog:effected:build",
-		"vitest": "^5.1.0"
+		"tsx": "catalog:effected",
+		"typescript": "catalog:effected",
+		"vitest": "catalog:vitest"
 	},
 	"peerDependencies": {
 		"effect": "catalog:effected:peers"

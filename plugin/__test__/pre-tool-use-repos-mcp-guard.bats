@@ -38,6 +38,16 @@ _reason() {
 	done
 }
 
+@test "plugin-namespaced gitkraken git_add_or_commit targeting .repos/**: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.repos-mcp-plugin-write.json"
+	[ "$status" -eq 0 ]
+	[ "$(_decision "$output")" = "deny" ]
+	[[ "$(_reason "$output")" == *"repos_manage"* ]]
+	done
+}
+
 @test "git_status (read op) targeting the same .repos/** directory: silent no-op" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"

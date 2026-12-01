@@ -10,17 +10,19 @@ sources:
     resource: ../../plugin/hooks
   - id: claude-md
     resource: ../../CLAUDE.md
+  - id: is-commit-related
+    resource: ../../plugin/hooks/lib/silk/is-commit-related.sh
 generated:
   by: okfit/claude-code
-  at: 2026-10-07T16:26:44Z
+  at: 2026-12-01T07:45:44Z
 x-okfit-integrity:
   generated:
-    body: a1c7a386db558873
+    body: 6f7f0d7b652d4d0b
 ---
 
 # Split commit messages and PR descriptions on document, not command
 
-The commit message and the PR description are one editorial system with a division of labor, not two independent formats — and the split is on DOCUMENT, not on command. `gh pr create --title --body` spans both documents in one invocation, so a single command routinely needs both skills.[^plugin-commit-messages]
+The commit message and the PR description are one editorial system with a division of labor, not two independent formats — and the split is on DOCUMENT, not on command. `gh pr create --title --body` spans both documents in one invocation, so a single command routinely needs both skills. Both are skills the model loads (`user-invocable: false`); neither is a slash command.[^plugin-commit-messages]
 
 ## commit-create
 
@@ -36,7 +38,8 @@ The two `Closes` spellings are both load-bearing and are NOT interchangeable: co
 
 ## The guard hooks
 
-Three PreToolUse hooks route commit-shaped operations through `savvy commit hook pre-commit-message`: `commit-bash.sh` (matches `Bash`, auto-allowing safe read-only commands and routing commit-related ones — `git commit`, `gh pr create`/`pr edit` — through the CLI gate), `commit-mcp.sh` (the same for GitKraken/GitHub MCP operations), and `commit-fs.sh` (message files written to disk via `Read`/`Write`/`Edit`). A PostToolUse hook, `commit-bash.sh`, runs `savvy commit hook post-commit-verify` after a commit lands. All four route through the single `savvy` bin. Never work around one of these hooks or disable a check to get a commit through — stop and report if something blocks you.[^plugin-commit-messages]
+Three PreToolUse hooks route commit-shaped operations through `savvy commit hook pre-commit-message`: `commit-bash.sh` (matches `Bash`, auto-allowing safe read-only commands and routing commit-related ones — `git commit`, `gh pr create`/`pr edit` — through the CLI gate), `commit-mcp.sh` (the same for GitKraken/GitHub MCP operations, whether the user configured the server or a plugin installed it as `mcp__plugin_<plugin>_<server>__<tool>`), and `commit-fs.sh` (message files written to disk via `Read`/`Write`/`Edit`). A PostToolUse hook, `commit-bash.sh`, runs `savvy commit hook post-commit-verify` after a commit lands and relays its advice: a commitlint failure, an unsigned commit, a missing `Closes` trailer. It covers three commands, bare or behind `env VAR=…` and only at the start of the command: `git commit`, `gh pr create`/`pr edit`, and `bash <path>/commit-create/scripts/commit.sh <file>`, the commit path the skill mandates. It says nothing for a clean commit, and nothing for a run that committed nothing (an interrupted call, or `commit.sh` printing `COMMIT BLOCKED`), since the check reads `HEAD` and would report on an older commit. `cd <repo> && bash …/commit.sh <file>` is deliberately not covered: the hook resolves the tree from the call's own directory and would check the wrong repository. The PreToolUse message check leaves `commit.sh` out, because that script reads its message from a file and validates it itself.[^is-commit-related] All four route through the single `savvy` bin. Never work around one of these hooks or disable a check to get a commit through — stop and report if something blocks you.[^plugin-commit-messages]
 
 [^plugin-commit-messages]: `../../plugin/hooks` — the four commit guards: `pre-tool-use/commit-bash.sh`, `pre-tool-use/commit-mcp.sh`, `pre-tool-use/commit-fs.sh`, `post-tool-use/commit-bash.sh`
 [^claude-md]: [CLAUDE.md](../../CLAUDE.md), "Commits"
+[^is-commit-related]: `../../plugin/hooks/lib/silk/is-commit-related.sh` — which commands count; `--message` is the PreToolUse form

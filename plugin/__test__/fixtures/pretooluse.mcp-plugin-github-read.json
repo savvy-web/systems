@@ -1,0 +1,6 @@
+{
+	"session_id": "test-mcp-plugin-github-read",
+	"hook_event_name": "PreToolUse",
+	"tool_name": "mcp__plugin_github_github__list_issues",
+	"tool_input": {}
+}

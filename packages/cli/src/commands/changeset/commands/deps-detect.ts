@@ -23,10 +23,13 @@
  */
 
 import { resolve } from "node:path";
+import type { ChangesetRenderError } from "@effected/changesets";
+import { ChangesetFile } from "@effected/changesets";
 import { CliExit, CliFormat } from "@effected/cli-kit";
 import { Changesets } from "@savvy-web/silk-effects";
-import { Effect, Option } from "effect";
+import { Effect, Option, Result } from "effect";
 import { Command, Flag } from "effect/cli";
+import { CommandError } from "../../../internal/command-error.js";
 import { Report } from "../../../internal/report.js";
 
 type WorkspaceDependencyDiff = Changesets.WorkspaceDependencyDiff;
@@ -63,14 +66,20 @@ const markdownOption = Flag.Boolean("markdown").pipe(
  *
  * @internal
  */
-export function renderMarkdownBlocks(diffs: ReadonlyArray<WorkspaceDependencyDiff>): string {
-	const blocks: string[] = [];
-	for (const diff of diffs) {
-		const frontmatter = `---\n"${diff.package}": patch\n---`;
-		const table = serializeDependencyTableToMarkdown([...diff.rows]);
-		blocks.push(`${frontmatter}\n\n## Dependencies\n\n${table}\n`);
-	}
-	return blocks.join("\n");
+export function renderMarkdownBlocks(
+	diffs: ReadonlyArray<WorkspaceDependencyDiff>,
+): Result.Result<string, ChangesetRenderError> {
+	return Result.map(
+		Result.all(
+			diffs.map((diff) =>
+				ChangesetFile.renderResult({
+					releases: new Map([[diff.package, "patch"]]),
+					summary: `## Dependencies\n\n${serializeDependencyTableToMarkdown([...diff.rows])}`,
+				}),
+			),
+		),
+		(blocks) => blocks.join("\n"),
+	);
 }
 
 /**
@@ -109,7 +118,10 @@ export function runDepsDetect(
 		const emitMarkdown = markdown && !json;
 
 		if (emitMarkdown) {
-			yield* Report.print([Report.verbatim(renderMarkdownBlocks(diffs))]);
+			const rendered = yield* Effect.fromResult(renderMarkdownBlocks(diffs)).pipe(
+				Effect.mapError((error) => CommandError.from(error, { message: "could not render the dependency changesets" })),
+			);
+			yield* Report.print([Report.verbatim(rendered)]);
 			return;
 		}
 

@@ -1,0 +1,6 @@
+{
+	"session_id": "test-mcp-plugin-other-server",
+	"hook_event_name": "PreToolUse",
+	"tool_name": "mcp__plugin_silk_savvy-mcp__git_push",
+	"tool_input": {}
+}

@@ -26,6 +26,13 @@ silk_file_setup() {
 	common_setup
 }
 
+# with_lint_staged_config <dir> — give <dir> the lint-staged config whose path
+# the context names when it exists.
+with_lint_staged_config() {
+	mkdir -p "$1/lib/configs"
+	printf 'export default {};\n' >"$1/lib/configs/lint-staged.config.ts"
+}
+
 stub_ok_npx() {
 	force_npm_runner
 	use_stub_bin
@@ -35,10 +42,11 @@ exit 0
 STUB
 }
 
-# hook_project_dir never comes back empty, so the old "nothing resolves: no-op"
-# branch is gone; the hook falls back to $PWD and still orients. Neither host
-# sends a SessionStart without cwd.
-@test "no cwd and no CLAUDE_PROJECT_DIR: still emits the orientation (exit 0)" {
+# hook_project_dir never comes back empty: with no cwd and no
+# CLAUDE_PROJECT_DIR it falls back to $PWD. That directory is not a Silk
+# workspace here, so the hook stays silent. Neither host sends a SessionStart
+# without cwd.
+@test "no cwd and no CLAUDE_PROJECT_DIR: silent (nothing to recognise as a Silk workspace)" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
 	# common_setup already unset CLAUDE_PROJECT_DIR / SILK_PROJECT_DIR.
@@ -47,14 +55,83 @@ STUB
 	envelope="$(envelope_without_cwd "${FIXTURES_DIR}/sessionstart.startup.json")"
 	silk_run "$HOOK" "${envelope}"
 	[ "$status" -eq 0 ]
-	[[ "$(_context)" == *"silk_system"* ]]
+	assert_hook_noop
+	done
+}
+
+# The plugin is enabled per user, so this hook runs in every project. The
+# lint rules and the lint-staged pipeline it describes are silk's, so it says
+# nothing, and runs no `savvy` side effect, outside a Silk workspace.
+@test "a project that does not use @savvy-web/silk: silent, and the savvy side effect does not run" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_repo_project >/dev/null
+	printf '{"name":"elsewhere"}\n' > "${CLAUDE_PROJECT_DIR}/package.json"
+	force_npm_runner
+	use_stub_bin
+	write_stub npx <<STUB
+#!/usr/bin/env bash
+echo ran >> "${SILK_TMP}/npx-ran"
+exit 0
+STUB
+	local envelope
+	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.startup.json")"
+	silk_run "$HOOK" "${envelope}"
+	[ "$status" -eq 0 ]
+	assert_hook_noop
+	[ ! -e "${SILK_TMP}/npx-ran" ]
+	done
+}
+
+@test "the lint rules are tagged important, not EXTREMELY_IMPORTANT, and the text stays small" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	stub_ok_npx
+	local envelope ctx
+	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.startup.json")"
+	silk_run "$HOOK" "${envelope}"
+	[ "$status" -eq 0 ]
+	ctx="$(_context)"
+	[[ "$ctx" == *"<important>"* ]]
+	[[ "$ctx" != *"EXTREMELY_IMPORTANT"* ]]
+	[ "${#ctx}" -lt 3600 ]
+	done
+}
+
+# A consumer repository may have no lint-staged config at that path and no
+# typecheck or lint:md script. The context names each only where it exists.
+@test "names only the scripts and the lint-staged config the project has" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	stub_ok_npx
+	local envelope ctx
+	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.startup.json")"
+	silk_run "$HOOK" "${envelope}"
+	ctx="$(_context)"
+	[[ "$ctx" == *"run lint:fix"* ]]
+	[[ "$ctx" != *"typecheck"* ]]
+	[[ "$ctx" != *"lint:md"* ]]
+	[[ "$ctx" != *"lint-staged.config.ts"* ]]
+	# Now with all three.
+	with_lint_staged_config "$CLAUDE_PROJECT_DIR"
+	jq '.scripts = {typecheck: "turbo run types:check", "lint:md": "markdownlint-cli2", "lint:md:fix": "markdownlint-cli2 --fix"}' \
+		"${CLAUDE_PROJECT_DIR}/package.json" > "${CLAUDE_PROJECT_DIR}/package.json.tmp"
+	mv "${CLAUDE_PROJECT_DIR}/package.json.tmp" "${CLAUDE_PROJECT_DIR}/package.json"
+	silk_run "$HOOK" "${envelope}"
+	ctx="$(_context)"
+	[[ "$ctx" == *"run typecheck"* ]]
+	[[ "$ctx" == *"run lint:md"* ]]
+	[[ "$ctx" == *"${CLAUDE_PROJECT_DIR}/lib/configs/lint-staged.config.ts"* ]]
 	done
 }
 
 @test "with a project dir: emits the code-quality orientation context" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
+	with_lint_staged_config "$CLAUDE_PROJECT_DIR"
 	stub_ok_npx
 	local envelope
 	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.startup.json")"
@@ -84,6 +161,8 @@ STUB
 	local primary worktree
 	primary="$(init_push_repo)"
 	worktree="$(add_worktree "$primary" wt-startup)"
+	silkify "$worktree"
+	with_lint_staged_config "$worktree"
 	unset CLAUDE_PROJECT_DIR
 	stub_ok_npx
 	local envelope
@@ -102,6 +181,8 @@ STUB
 	local primary worktree
 	primary="$(init_push_repo)"
 	worktree="$(add_worktree "$primary" wt-startup)"
+	silkify "$worktree"
+	with_lint_staged_config "$worktree"
 	export CLAUDE_PROJECT_DIR="$primary"
 	stub_ok_npx
 	local envelope
@@ -122,6 +203,8 @@ STUB
 	local primary worktree
 	primary="$(init_push_repo)"
 	worktree="$(add_worktree "$primary" wt-startup)"
+	silkify "$worktree"
+	with_lint_staged_config "$worktree"
 	mkdir -p "${worktree}/packages/a"
 	export CLAUDE_PROJECT_DIR="$primary"
 	stub_ok_npx
@@ -140,6 +223,8 @@ STUB
 	silk_setup "$SILK_TARGET"
 	local primary="${SILK_TMP}/primary" plain="${SILK_TMP}/plain"
 	mkdir -p "$primary" "$plain"
+	silkify "$plain"
+	with_lint_staged_config "$plain"
 	export CLAUDE_PROJECT_DIR="$primary"
 	stub_ok_npx
 	local envelope
@@ -155,7 +240,8 @@ STUB
 	export CLAUDE_PROJECT_DIR="${SILK_TMP}/pnpm-proj"
 	mkdir -p "$CLAUDE_PROJECT_DIR"
 	git -C "$CLAUDE_PROJECT_DIR" init -q -b main
-	printf '{"packageManager":"pnpm@9.0.0"}\n' > "${CLAUDE_PROJECT_DIR}/package.json"
+	printf '{"packageManager":"pnpm@9.0.0","scripts":{"typecheck":"turbo run types:check"}}\n' > "${CLAUDE_PROJECT_DIR}/package.json"
+	silkify "$CLAUDE_PROJECT_DIR"
 	use_stub_bin
 	write_stub pnpm <<'STUB'
 #!/usr/bin/env bash
@@ -178,7 +264,7 @@ STUB
 @test "side-effect CLI failure does not block: context still emitted" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	force_npm_runner
 	use_stub_bin
 	write_stub npx <<'STUB'
@@ -197,13 +283,16 @@ STUB
 # plugins/silk emitted the code-quality context for a malformed body; that is
 # restored. The library reads the body as {}, and hook_event takes the event
 # from PLUGINFINITY_EVENT, which the build now sets on every entry of both hosts.
-@test "malformed body: still emits the code-quality context" {
+@test "malformed body: still emits the code-quality context where the project is known" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	stub_ok_npx
 	silk_run_stdin "$HOOK" 'not json at all' SessionStart
 	[ "$status" -eq 0 ]
+	# Copilot names the project only in the payload's cwd, so a body it cannot
+	# read leaves the hook at the plugin root, which is no Silk workspace.
+	if [ "$SILK_TARGET" = copilot ]; then assert_hook_noop; continue; fi
 	expect_event_name SessionStart
 	[[ "$(_context)" == *"silk_system"* ]]
 	[[ "$(_context)" == *"useImportExtensions"* ]]
@@ -215,7 +304,7 @@ STUB
 @test "malformed body, no PLUGINFINITY_EVENT: no-op" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	stub_ok_npx
 	silk_run_stdin "$HOOK" 'not json at all'
 	[ "$status" -eq 0 ]

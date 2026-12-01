@@ -304,7 +304,7 @@ export const runBiomeCheck = Effect.fn("biome_check.run")(function* (
 	const contained = yield* resolveContainmentRoot(root, cwd);
 	if (Option.isNone(contained)) {
 		return yield* ToolRefusal.refuse(
-			`cwd escapes the workspace root: ${ToolFailure.truncate(args.cwd ?? fallbackCwd)}.`,
+			`cwd escapes the workspace root: ${ToolFailure.truncate(args.cwd ?? fallbackCwd)}`,
 			CONTAINMENT_REMEDIATION,
 		);
 	}
@@ -315,7 +315,7 @@ export const runBiomeCheck = Effect.fn("biome_check.run")(function* (
 		const lexical = resolve(cwd, p);
 		if (!(yield* PathContainment.isWithin(containmentRoot, lexical))) {
 			return yield* ToolRefusal.refuse(
-				`path escapes the workspace root: ${ToolFailure.truncate(p)}.`,
+				`path escapes the workspace root: ${ToolFailure.truncate(p)}`,
 				CONTAINMENT_REMEDIATION,
 			);
 		}

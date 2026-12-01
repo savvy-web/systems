@@ -53,17 +53,17 @@
 		"@effected/yaml": "catalog:effected:exact",
 		"@savvy-web/silk-effects": "workspace:*",
 		"effect": "catalog:effected:exact",
-		"ink": "catalog:effected:build",
-		"react": "catalog:effected:build"
+		"ink": "catalog:effected",
+		"react": "catalog:effected"
 	},
 	"devDependencies": {
 		"@effect/vitest": "catalog:effected",
 		"@effected/memfs": "catalog:effected",
-		"@types/node": "catalog:effected:build",
-		"@types/react": "catalog:effected:build",
-		"tsx": "catalog:effected:build",
-		"typescript": "catalog:effected:build",
-		"vitest": "^5.1.0"
+		"@types/node": "catalog:effected",
+		"@types/react": "catalog:effected",
+		"tsx": "catalog:effected",
+		"typescript": "catalog:effected",
+		"vitest": "catalog:vitest"
 	},
 	"publishConfig": {
 		"access": "public",

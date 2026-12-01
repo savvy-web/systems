@@ -1,0 +1,14 @@
+{
+	"session_id": "test-post-bash-commit-script-blocked",
+	"hook_event_name": "PostToolUse",
+	"tool_name": "Bash",
+	"tool_use_id": "toolu_commit_script_02",
+	"tool_input": {
+		"command": "bash \"/opt/plugins/silk/skills/commit-create/scripts/commit.sh\" /tmp/msg.txt"
+	},
+	"tool_response": {
+		"stdout": "",
+		"stderr": "subject-max-length: subject must not be longer than 50 characters\n\nCOMMIT BLOCKED: the message above failed validation. Nothing was committed.",
+		"interrupted": false
+	}
+}

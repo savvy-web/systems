@@ -1,0 +1,14 @@
+{
+	"session_id": "test-post-bash-commit-script",
+	"hook_event_name": "PostToolUse",
+	"tool_name": "Bash",
+	"tool_use_id": "toolu_commit_script_01",
+	"tool_input": {
+		"command": "bash \"/opt/plugins/silk/skills/commit-create/scripts/commit.sh\" /tmp/msg.txt"
+	},
+	"tool_response": {
+		"stdout": "[feature abc1234] feat: add a thing\n 1 file changed, 1 insertion(+)",
+		"stderr": "",
+		"interrupted": false
+	}
+}

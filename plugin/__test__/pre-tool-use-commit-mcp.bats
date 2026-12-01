@@ -109,6 +109,43 @@ _decision() {
 	done
 }
 
+@test "plugin-namespaced gitkraken server (mcp__plugin_gitkraken_gitkraken__git_status): allow" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.mcp-plugin-gitkraken-read.json"
+	[ "$status" -eq 0 ]
+	[ "$(_decision "$output")" = "allow" ]
+	[[ "$(_reason)" == "auto-allowed MCP tool: mcp__plugin_gitkraken_gitkraken__git_status" ]]
+	done
+}
+
+@test "plugin-namespaced github server (mcp__plugin_github_github__list_issues): allow" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.mcp-plugin-github-read.json"
+	[ "$status" -eq 0 ]
+	[ "$(_decision "$output")" = "allow" ]
+	done
+}
+
+@test "plugin-namespaced gitkraken git_push NOT auto-allowed: silent no-op" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.mcp-plugin-gitkraken-push.json"
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+	done
+}
+
+@test "another plugin's server with a listed op name (savvy-mcp): silent no-op" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.mcp-plugin-other-server.json"
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+	done
+}
+
 @test "non-MCP tool name (Bash): silent no-op" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"

@@ -32,6 +32,8 @@
  */
 
 import { basename, join, resolve } from "node:path";
+import type { ChangesetRenderError } from "@effected/changesets";
+import { ChangesetFile } from "@effected/changesets";
 import { Git } from "@effected/git";
 import type {
 	LockfileReaderShape,
@@ -54,7 +56,7 @@ import {
 	Workspaces,
 } from "@effected/workspaces";
 import { Yaml } from "@effected/yaml";
-import type { Path } from "effect";
+import type { Path, Result } from "effect";
 import { Context, Data, Effect, FileSystem, Layer, Option } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import type { ChangesetConfigShape } from "../../services/ChangesetConfig.js";
@@ -365,10 +367,12 @@ const findMixedDependencyChangesets = (
  * already resolved (per-side, inside {@link computeWorkspaceDependencyDiffs})
  * and devDep-filtered.
  */
-function renderChangesetContent(diff: WorkspaceDependencyDiff): string {
-	const frontmatter = `---\n"${diff.package}": patch\n---`;
+function renderChangesetContent(diff: WorkspaceDependencyDiff): Result.Result<string, ChangesetRenderError> {
 	const table = serializeDependencyTableToMarkdown([...diff.rows]);
-	return `${frontmatter}\n\n## Dependencies\n\n${table}\n`;
+	return ChangesetFile.renderResult({
+		releases: new Map([[diff.package, "patch"]]),
+		summary: `## Dependencies\n\n${table}`,
+	});
 }
 
 /**
@@ -858,11 +862,10 @@ function makeShape(
 			// stale changeset stays in place until its own delete succeeds. Writes
 			// fail loudly; deletes are tolerant.
 			for (const entry of plan.toWrite) {
-				yield* fs
-					.writeFileString(entry.file, renderChangesetContent(entry.diff))
-					.pipe(
-						Effect.mapError((e) => new ChangesetIOError({ path: entry.file, operation: "write", reason: String(e) })),
-					);
+				yield* Effect.fromResult(renderChangesetContent(entry.diff)).pipe(
+					Effect.flatMap((content) => fs.writeFileString(entry.file, content)),
+					Effect.mapError((e) => new ChangesetIOError({ path: entry.file, operation: "write", reason: String(e) })),
+				);
 				written.push(entry.file);
 				yield* onStep(RegenStep.Written({ file: entry.file }));
 			}

@@ -24,7 +24,7 @@ silk_file_setup() {
 @test "emits SessionStart context with the orientation payload" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	local envelope
 	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.orientation.json")"
 	silk_run "$HOOK" "${envelope}"
@@ -36,8 +36,44 @@ silk_file_setup() {
 	[[ "$ctx" == *"workspace_info"* ]]
 	[[ "$ctx" == *"biome_check"* ]]
 	[[ "$ctx" == *"changeset_inspect"* ]]
-	[[ "$ctx" == *"/silk:commit-create"* ]]
-	[[ "$ctx" == *"/silk:dogfood"* ]]
+	# The skills listing fits its budget now, so the hook lists no skills.
+	# commit-create and pr-body are not slash commands (user-invocable: false):
+	# the text names them as skills to load, never as /silk:... commands.
+	[[ "$ctx" != *"<skills>"* ]]
+	[[ "$ctx" != *"/silk:commit-create"* ]]
+	[[ "$ctx" != *"/silk:pr-body"* ]]
+	[[ "$ctx" != *"/silk:changeset-style"* ]]
+	[[ "$ctx" == *"load the commit-create skill"* ]]
+	[[ "$ctx" == *"load the pr-body skill"* ]]
+	# All ten tools are named once; their descriptions stay on the tools.
+	local tool
+	for tool in workspace_info turbo_inspect biome_check changeset_inspect changeset_validate \
+		changeset_preview changeset_deps_detect changeset_deps_regen repos_inspect repos_manage; do
+		[[ "$ctx" == *"$tool"* ]]
+	done
+	[[ "$ctx" != *"layout, package names, publish/version state"* ]]
+	# The whole block stays small: it re-fires on every resume and compact.
+	# The cap moved from 2600 to 2800 when the owner asked for the <subagents>
+	# block (model and effort, pruning) on every start; it measures 2729 on
+	# Claude Code and 2743 on Copilot, so new text still has to earn its place.
+	[ "${#ctx}" -lt 2800 ]
+	# The subagent-pruning rule goes out on every host and every terminal: an
+	# idle subagent clutters the session and burns tokens with or without
+	# iTerm2. It carries both of the owner's reasons, the moment to decide, and
+	# the end-of-turn check. The pane half belongs to the <terminal> block, so
+	# without iTerm2 the text says nothing about panes.
+	# The same block opens with the delegation default: match the model and
+	# effort to the task (a plain default with its two cases, not a MUST).
+	[[ "$ctx" == *$'</biome>\n\n<subagents>\nGive each subagent the model and effort its task needs, where you can set'* ]]
+	[[ "$ctx" == *"Sonnet at medium effort is often enough for development from a"* ]]
+	[[ "$ctx" == *"use a higher model such as Opus for reviews and for harder"* ]]
+	[[ "$ctx" == *$'loosely defined problems.\n\nYou MUST prune the subagents you spawn'* ]]
+	[[ "$ctx" == *"hard for"* ]]
+	[[ "$ctx" == *"the user to follow and waste tokens"* ]]
+	[[ "$ctx" == *"The moment a subagent reports, decide"* ]]
+	[[ "$ctx" == *"If not, shut it down then, not at the end of the"* ]]
+	[[ "$ctx" == *"Before you end a turn, check that no finished subagent"* ]]
+	[[ "$ctx" != *"pane"* ]]
 	# Builds belong to the effected kit's plugin now: the build and tsdoc
 	# skills, the tsdoctor agent and the tsdoc-diagnostics monitor are gone.
 	[[ "$ctx" == *"two domain agents"* ]]
@@ -54,7 +90,9 @@ silk_file_setup() {
 		[[ "$ctx" == *'prefix="mcp__plugin_silk_savvy-mcp__"'* ]]
 		[[ "$ctx" == *"dogfood-mail"* ]]
 		[[ "$ctx" == *"gitmodules-drift"* ]]
-		[[ "$ctx" == *"/silk:it2"* ]]
+		# The it2 skill is named only inside the <terminal> block, which this
+		# envelope (no iTerm2) does not get. The it2 tests below cover it.
+		[[ "$ctx" != *"it2"* ]]
 	else
 		[[ "$ctx" == *'prefix="savvy-mcp-"'* ]]
 		[[ "$ctx" != *"mcp__plugin_silk"* ]]
@@ -67,8 +105,9 @@ silk_file_setup() {
 @test "writes no session state: no session-env file, CLAUDE_ENV_FILE untouched, no values file" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	printf '{"packageManager":"pnpm@9.0.0"}\n' > "${CLAUDE_PROJECT_DIR}/package.json"
+	silkify "$CLAUDE_PROJECT_DIR"
 	export CLAUDE_ENV_FILE="${SILK_TMP}/claude-env.sh"
 	: > "$CLAUDE_ENV_FILE"
 	local envelope
@@ -94,7 +133,7 @@ silk_file_setup() {
 @test "savvy-mcp cwd: Copilot is told to always pass cwd; Claude text unchanged" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	local envelope
 	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.orientation.json")"
 	silk_run "$HOOK" "${envelope}"
@@ -107,29 +146,70 @@ silk_file_setup() {
 		[[ "$ctx" == *$'inspects the wrong tree.\n</mcp_tools>'* ]]
 	else
 		[[ "$ctx" != *"ALWAYS pass cwd"* ]]
-		[[ "$ctx" == *$'  Parameter and mode detail lives on each tool\'s schema.\n</mcp_tools>'* ]]
+		[[ "$ctx" == *$'repos_manage.\n</mcp_tools>'* ]]
 	fi
 	done
 }
 
-# A cwd that no longer exists (stale envelope, deleted worktree) still yields
-# a live session: the hook needs no project to orient.
-@test "nonexistent project dir: context still emitted" {
+# The orientation describes a Silk workspace, so it goes out only in one: a
+# project whose root package.json depends on @savvy-web/silk, or that has it
+# installed. The plugin is enabled per user, not per project, and used to tell
+# every project it was a Silk Suite workspace.
+@test "a project that does not use @savvy-web/silk: silent" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_repo_project >/dev/null
+	printf '{"name":"elsewhere","devDependencies":{"typescript":"^5.0.0"}}\n' > "${CLAUDE_PROJECT_DIR}/package.json"
+	local envelope
+	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.orientation.json")"
+	silk_run "$HOOK" "${envelope}"
+	[ "$status" -eq 0 ]
+	assert_hook_noop
+	done
+}
+
+@test "a project with no package.json: silent" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_repo_project >/dev/null
+	local envelope
+	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.orientation.json")"
+	silk_run "$HOOK" "${envelope}"
+	[ "$status" -eq 0 ]
+	assert_hook_noop
+	done
+}
+
+@test "@savvy-web/silk installed but not declared at the root: context emitted" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_repo_project >/dev/null
+	mkdir -p "${CLAUDE_PROJECT_DIR}/node_modules/@savvy-web/silk"
+	local envelope
+	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.orientation.json")"
+	silk_run "$HOOK" "${envelope}"
+	[ "$status" -eq 0 ]
+	[[ "$(_context)" == *"silk_capabilities"* ]]
+	done
+}
+
+# A cwd that no longer exists (stale envelope, deleted worktree) cannot be
+# recognised as a Silk workspace, so the hook stays silent.
+@test "nonexistent project dir: silent" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
 	local envelope
 	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.orientation.json" "${SILK_TMP}/gone")"
 	silk_run "$HOOK" "${envelope}"
 	[ "$status" -eq 0 ]
-	expect_event_name SessionStart
-	[[ "$(_context)" == *"silk_capabilities"* ]]
+	assert_hook_noop
 	done
 }
 
 @test "no session_id: still emits context" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	local envelope="${SILK_TMP}/no-sid.json"
 	jq --arg d "$CLAUDE_PROJECT_DIR" 'del(.session_id) | .cwd = $d' \
 		"${FIXTURES_DIR}/sessionstart.orientation.json" > "$envelope"
@@ -143,16 +223,18 @@ silk_file_setup() {
 @test "malformed JSON input: no-op (fails open)" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	silk_run_stdin "$HOOK" 'not json'
 	[ "$status" -eq 0 ]
 	[ "$output" = "{}" ]
 	done
 }
 
-# it2 pane-orchestration gate (savvy-web/systems, 2026-07-21 design):
+# Two gates. The <subagents> pruning rule prints whenever the orientation
+# prints at all (any host, any terminal). The it2 pane-orchestration gate
+# (savvy-web/systems, 2026-07-21 design) is narrower:
 # TERMINAL_BLOCK renders only when TERM_PROGRAM/LC_TERMINAL say iTerm2 AND
-# `it2` is on PATH. No it2 subprocess runs anywhere in the hook or these
+# `it2` is on PATH, and it alone carries the pane half of the rule. No it2 subprocess runs anywhere in the hook or these
 # tests — a stub is enough since only `command -v it2` is exercised.
 
 # path_without_it2 — echo $PATH with every component that contains an `it2`
@@ -174,7 +256,7 @@ path_without_it2() {
 @test "it2 gate holds (TERM_PROGRAM=iTerm.app + stubbed it2): proactive terminal block present" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	use_stub_bin
 	write_stub it2 <<'STUB'
 #!/bin/sh
@@ -188,23 +270,35 @@ STUB
 	[ "$status" -eq 0 ]
 	local ctx
 	ctx="$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext)' <<< "$output")"
-	# The it2 skill ships to Claude Code only, so the block does too.
+	# The pruning rule does not depend on the terminal: both hosts get it.
+	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
+	# The it2 skill ships to Claude Code only, so the block, and with it every
+	# word about panes, does too.
 	if [ "$SILK_TARGET" != claude ]; then
 		[[ "$ctx" != *"</terminal>"* ]]
+		[[ "$ctx" != *"pane"* ]]
+		[[ "$ctx" == *$'</subagents>\n\n<active_hooks>'* ]]
 		continue
 	fi
-	[[ "$ctx" == *"<terminal>"* ]]
-	[[ "$ctx" == *"</terminal>"* ]]
+	[[ "$ctx" == *$'</subagents>\n\n<terminal>'* ]]
+	[[ "$ctx" == *$'</terminal>\n\n<active_hooks>'* ]]
 	[[ "$ctx" == *"Proactively orchestrate"* ]]
-	[[ "$ctx" == *"Dismiss subagents"* ]]
-	[[ "$ctx" == *"/silk:it2"* ]]
+	# The pane half: the main agent owns the panes, closes one once its
+	# subagent has shut down, closes the pane of a subagent that could not
+	# acknowledge or never launched, and checks before ending a turn.
+	[[ "$ctx" == *"You MUST keep the panes tidy yourself: never leave the user to close them."* ]]
+	[[ "$ctx" == *"Once a subagent has shut down, close its pane."* ]]
+	[[ "$ctx" == *"(it has no messaging tool), or whose launch failed,"* ]]
+	[[ "$ctx" == *"still leaves a pane, and you close it."* ]]
+	[[ "$ctx" == *"orphaned pane is left."* ]]
+	[[ "$ctx" == *"/silk:it2 has the commands."* ]]
 	done
 }
 
 @test "it2 gate holds via LC_TERMINAL=iTerm2 (TERM_PROGRAM unset)" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	use_stub_bin
 	write_stub it2 <<'STUB'
 #!/bin/sh
@@ -218,10 +312,13 @@ STUB
 	[ "$status" -eq 0 ]
 	local ctx
 	ctx="$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext)' <<< "$output")"
+	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
 	if [ "$SILK_TARGET" = claude ]; then
 		[[ "$ctx" == *"</terminal>"* ]]
+		[[ "$ctx" == *"close its pane"* ]]
 	else
 		[[ "$ctx" != *"</terminal>"* ]]
+		[[ "$ctx" != *"pane"* ]]
 	fi
 	done
 }
@@ -229,7 +326,7 @@ STUB
 @test "not in iTerm2 (TERM_PROGRAM unset): no terminal block, clean single blank line" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	unset TERM_PROGRAM LC_TERMINAL
 	local envelope
 	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.orientation.json")"
@@ -242,14 +339,17 @@ STUB
 	# this gated block), so that substring alone is present in every case.
 	[[ "$ctx" != *"</terminal>"* ]]
 	[[ "$ctx" != *"Proactively orchestrate"* ]]
-	[[ "$ctx" == *$'</biome>\n\n<active_hooks>'* ]]
+	# The pruning rule stays; only the pane half is gated on iTerm2.
+	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
+	[[ "$ctx" != *"pane"* ]]
+	[[ "$ctx" == *$'</subagents>\n\n<active_hooks>'* ]]
 	done
 }
 
 @test "TERM_PROGRAM set to something other than iTerm.app: no terminal block" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	export TERM_PROGRAM=vscode
 	unset LC_TERMINAL
 	local envelope
@@ -263,13 +363,15 @@ STUB
 	# this gated block), so that substring alone is present in every case.
 	[[ "$ctx" != *"</terminal>"* ]]
 	[[ "$ctx" != *"Proactively orchestrate"* ]]
+	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
+	[[ "$ctx" != *"pane"* ]]
 	done
 }
 
 @test "in iTerm2 but it2 absent from PATH: no terminal block" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	make_repo_project >/dev/null
+	make_silk_project >/dev/null
 	export TERM_PROGRAM=iTerm.app
 	unset LC_TERMINAL
 	export PATH
@@ -285,5 +387,7 @@ STUB
 	# this gated block), so that substring alone is present in every case.
 	[[ "$ctx" != *"</terminal>"* ]]
 	[[ "$ctx" != *"Proactively orchestrate"* ]]
+	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
+	[[ "$ctx" != *"pane"* ]]
 	done
 }

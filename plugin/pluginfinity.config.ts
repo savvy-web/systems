@@ -8,6 +8,132 @@ import { defineConfig } from "pluginfinity";
  * `mcp__plugin_silk_savvy-mcp__<tool>`, and skills, agents and hooks spell
  * them that way.
  */
+/**
+ * The GitKraken and GitHub MCP servers, as the user configured them
+ * (`mcp__gitkraken__*`, `mcp__github-<scope>__*`) or as a plugin installed them
+ * (`mcp__plugin_<plugin>_gitkraken__*`). Three hooks share it, and
+ * `silk_mcp_split` in hooks/lib/silk/hook-env.sh is the script-side filter it
+ * must stay a superset of.
+ */
+const MCP_GIT_HOSTS = "mcp__(plugin_.+_)?(gk|gitkraken|GitKraken)__.*|mcp__(plugin_.+_)?github(-[^_].*)?__.*";
+
+interface ToolHook {
+	matcher: string;
+	script: string;
+	timeout: number;
+	failClosed?: true;
+}
+
+/** One `if` entry: a Claude Code permission rule, and the one tool it names when the hook covers several. */
+interface Prefilter {
+	if: string;
+	matcher?: string;
+}
+
+/** A hook on a tool event, with the `if` rules Claude Code prefilters it with. No `prefilters`: it runs on every matcher hit. */
+interface ToolHookSpec {
+	hook: ToolHook;
+	prefilters?: ReadonlyArray<Prefilter>;
+}
+
+/** One rule per tool: an `if` names its tool, so a hook on several tools needs an entry for each. */
+const pathRule = (tools: ReadonlyArray<string>, glob: string): Prefilter[] =>
+	tools.map((tool) => ({ matcher: tool, if: `${tool}(${glob})` }));
+
+const bashRules = (...patterns: string[]): Prefilter[] => patterns.map((pattern) => ({ if: `Bash(${pattern})` }));
+
+/** Claude Code: one entry per `if` rule. */
+const prefiltered = (specs: ReadonlyArray<ToolHookSpec>) =>
+	specs.flatMap(({ hook, prefilters }) =>
+		prefilters === undefined ? [hook] : prefilters.map((rule) => ({ ...hook, ...rule })),
+	);
+
+/** Copilot: one entry per hook, as written. It has no `if`, so an entry per rule would run the script once per rule. */
+const unfiltered = (specs: ReadonlyArray<ToolHookSpec>) => specs.map(({ hook }) => hook);
+
+// `if` is Claude Code's prefilter: no process starts for a tool call the rule
+// does not match. The rule followed here:
+//
+// - A hook gets `if` rules only when they are a SUPERSET of the script's own
+//   filter, and the script keeps that filter. A host that ignores `if`
+//   (Copilot, an older Claude Code) then costs a process and changes nothing.
+// - Claude Code tests a Bash rule against each parsed command's words. Text in
+//   a redirect target, a heredoc body or a `VAR=value` prefix is not there
+//   (read from Claude Code 2.1.333, which also showed that `*` in a Bash rule
+//   crosses spaces and that runs of blanks compare as one space). A hook that
+//   reads the raw command string cannot be prefiltered when it acts on those.
+// - A `failClosed` guard takes none. All four Bash guards read the raw string:
+//   `> .repos/x`, `> .env` and `bash <<EOF … git push … EOF` are denied today
+//   and would start no process behind any rule. The file and MCP guards take
+//   none either: a guard must not depend on a filter Claude Code documents as
+//   best effort. fail-closed-guards.bats pins that.
+// - pre-tool-use/commit-bash.sh auto-allows safe commands, so it must see
+//   every Bash call.
+// - A path rule is rooted at `/` (`//**/…`), so it also matches a file in
+//   another worktree; a bare glob is read against the session's directory.
+// - A command or path that matches two of a script's rules starts the script
+//   twice, because Claude Code's handler dedupe keys on the `if`. A script
+//   under several rules is therefore safe to run twice: commit-bash.sh
+//   (PostToolUse) claims the tool call with silk_claim_call,
+//   biome-prefer-mcp.sh makes its once-per-session marker exclusively, and
+//   the rest only allow or validate.
+//
+// Hook processes per tool call on Claude Code, before and after: a plain Bash
+// call 7 to 5 (commit-bash.sh and the four guards), an Edit 4 to 2 (the two
+// guards), a Read 2 to 1, a GitKraken or GitHub MCP call 3 to 3. Copilot is
+// unchanged. __test__/hook-prefilters.bats pins the rules and these counts.
+const PRE_TOOL_USE: ReadonlyArray<ToolHookSpec> = [
+	{ hook: { matcher: "Bash", script: "hooks/pre-tool-use/commit-bash.sh", timeout: 15 } },
+	{
+		// Acts on `pnpm|npm|yarn|bun|turbo [run] <script>`; `*npm*` covers pnpm.
+		// A script named only inside a heredoc body is no longer reminded about.
+		hook: { matcher: "Bash", script: "hooks/pre-tool-use/biome-prefer-mcp.sh", timeout: 5 },
+		prefilters: bashRules("*npm*", "*yarn*", "*bun*", "*turbo*"),
+	},
+	{ hook: { matcher: "Bash", script: "hooks/pre-tool-use/biome-direct-deny.sh", timeout: 5, failClosed: true } },
+	{ hook: { matcher: "Bash", script: "hooks/pre-tool-use/repos-bash-guard.sh", timeout: 5, failClosed: true } },
+	{ hook: { matcher: MCP_GIT_HOSTS, script: "hooks/pre-tool-use/commit-mcp.sh", timeout: 5 } },
+	{ hook: { matcher: MCP_GIT_HOSTS, script: "hooks/pre-tool-use/repos-mcp-guard.sh", timeout: 5, failClosed: true } },
+	{
+		// Allows `<project>/.claude/cache/**` and nothing else.
+		hook: { matcher: "Read|Write|Edit", script: "hooks/pre-tool-use/commit-fs.sh", timeout: 5 },
+		prefilters: pathRule(["Read", "Write", "Edit"], "//**/.claude/cache/**"),
+	},
+	{ hook: { matcher: "Bash", script: "hooks/pre-tool-use/dogfood-guard.sh", timeout: 5, failClosed: true } },
+	{ hook: { matcher: MCP_GIT_HOSTS, script: "hooks/pre-tool-use/dogfood-guard.sh", timeout: 5, failClosed: true } },
+	{
+		hook: {
+			matcher: "Write|Edit|NotebookEdit",
+			script: "hooks/pre-tool-use/repos-fs-guard.sh",
+			timeout: 5,
+			failClosed: true,
+		},
+	},
+	{
+		hook: {
+			matcher: "Read|Write|Edit|MultiEdit|NotebookEdit|Grep",
+			script: "hooks/pre-tool-use/env-file-guard.sh",
+			timeout: 5,
+			failClosed: true,
+		},
+	},
+	{ hook: { matcher: "Bash", script: "hooks/pre-tool-use/env-file-guard.sh", timeout: 5, failClosed: true } },
+];
+
+const POST_TOOL_USE: ReadonlyArray<ToolHookSpec> = [
+	{
+		// Validates `.changeset/<name>.md`; the script's own test is `\.changeset/[^/]+\.md$`.
+		hook: { matcher: "Write|Edit", script: "hooks/post-tool-use/changeset-validate-changeset.sh", timeout: 15 },
+		prefilters: pathRule(["Write", "Edit"], "//**/*.changeset/*.md"),
+	},
+	{
+		// Accepts `git commit`, `gh pr create|edit` and `bash …/commit.sh`, bare
+		// or behind `env VAR=…` (hooks/lib/silk/is-commit-related.sh).
+		hook: { matcher: "Bash", script: "hooks/post-tool-use/commit-bash.sh", timeout: 15 },
+		prefilters: bashRules("*commit*", "*gh pr *"),
+	},
+];
+
 export default defineConfig({
 	name: "silk",
 	description:
@@ -45,48 +171,10 @@ export default defineConfig({
 			{ matcher: "startup", script: "hooks/session-start/startup-only.sh", timeout: 10 },
 			{ script: "hooks/session-start/repos-orientation.sh", timeout: 10 },
 		],
-		PreToolUse: [
-			{ matcher: "Bash", script: "hooks/pre-tool-use/commit-bash.sh", timeout: 15 },
-			{ matcher: "Bash", script: "hooks/pre-tool-use/biome-prefer-mcp.sh", timeout: 5 },
-			{ matcher: "Bash", script: "hooks/pre-tool-use/biome-direct-deny.sh", timeout: 5, failClosed: true },
-			{ matcher: "Bash", script: "hooks/pre-tool-use/repos-bash-guard.sh", timeout: 5, failClosed: true },
-			{
-				matcher: "mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*",
-				script: "hooks/pre-tool-use/commit-mcp.sh",
-				timeout: 5,
-			},
-			{
-				matcher: "mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*",
-				script: "hooks/pre-tool-use/repos-mcp-guard.sh",
-				timeout: 5,
-				failClosed: true,
-			},
-			{ matcher: "Read|Write|Edit", script: "hooks/pre-tool-use/commit-fs.sh", timeout: 5 },
-			{ matcher: "Bash", script: "hooks/pre-tool-use/dogfood-guard.sh", timeout: 5, failClosed: true },
-			{
-				matcher: "mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*",
-				script: "hooks/pre-tool-use/dogfood-guard.sh",
-				timeout: 5,
-				failClosed: true,
-			},
-			{
-				matcher: "Write|Edit|NotebookEdit",
-				script: "hooks/pre-tool-use/repos-fs-guard.sh",
-				timeout: 5,
-				failClosed: true,
-			},
-			{
-				matcher: "Read|Write|Edit|MultiEdit|NotebookEdit|Grep",
-				script: "hooks/pre-tool-use/env-file-guard.sh",
-				timeout: 5,
-				failClosed: true,
-			},
-			{ matcher: "Bash", script: "hooks/pre-tool-use/env-file-guard.sh", timeout: 5, failClosed: true },
-		],
-		PostToolUse: [
-			{ matcher: "Write|Edit", script: "hooks/post-tool-use/changeset-validate-changeset.sh", timeout: 15 },
-			{ matcher: "Bash", script: "hooks/post-tool-use/commit-bash.sh", timeout: 15 },
-		],
+		// Tool-event hooks and their `if` rules are declared above (PRE_TOOL_USE,
+		// POST_TOOL_USE). `copilot.hooks` below gives Copilot the same hooks unsplit.
+		PreToolUse: prefiltered(PRE_TOOL_USE),
+		PostToolUse: prefiltered(POST_TOOL_USE),
 		Stop: [{ script: "hooks/stop/changeset-nudge.sh", timeout: 5 }],
 	},
 	mcpServers: {
@@ -133,5 +221,13 @@ export default defineConfig({
 		},
 	},
 	claude: true,
-	copilot: true,
+	// Copilot's hooks file has no `if`. Built from the base entries it would get
+	// one entry per rule and run each prefiltered script once per rule on every
+	// matcher hit, so these two events are listed for it unsplit.
+	copilot: {
+		hooks: {
+			PreToolUse: unfiltered(PRE_TOOL_USE),
+			PostToolUse: unfiltered(POST_TOOL_USE),
+		},
+	},
 });

@@ -7,7 +7,7 @@ stale_after: 2027-05-09T00:00:00Z
 tags: [build, dx]
 generated:
   by: okfit/claude-code
-  at: 2026-11-09T20:39:04Z
+  at: 2026-12-01T07:45:44Z
 sources:
   - id: root-manifest
     resource: ../../package.json
@@ -19,7 +19,7 @@ sources:
     resource: ../../vitest.setup.ts
 x-okfit-integrity:
   generated:
-    body: b27296a63c1df322
+    body: 04a7886c3126613a
   verified:
     by: human:spencer
     at: 2026-11-10T15:52:02Z
@@ -51,9 +51,9 @@ Keep `@savvy-web/changelog` a root devDependency — the changesets engine resol
 
 ## Testing built artifacts
 
-Build only what a test executes. The vitest global setup builds `--filter '@savvy-web/silk...' --filter @savvy-web/pnpm-plugin-silk`; a suite that spawns a built bin reads `dist/prod/npm/pkg/bin/*.js` and passes `NODE_OPTIONS=--import=<absolute tsx file URL>`, because a built bin inside the workspace still imports its siblings from source. Widen the filter only when a new suite executes a package outside it, as pnpm-plugin-silk's pnpmfile contract did.[^vitest-setup]
+Build only what a test executes. The vitest global setup builds `--filter '@savvy-web/silk...'` and nothing else; a suite that spawns a built bin reads `dist/prod/npm/pkg/bin/*.js` and passes `NODE_OPTIONS=--import=<absolute tsx file URL>`, because a built bin inside the workspace still imports its siblings from source. Widen the filter only when a new suite executes a package outside it, and name the packages rather than building the whole workspace: `@savvy-web/ai-plugins`' build rewrites the committed `plugin/builds` trees.[^vitest-setup]
 
 [^root-manifest]: `../../package.json` — `prepare: husky` and the `@savvy-web/changelog`, `@savvy-web/silk` and `tsx` devDependencies
 [^workspace-config]: `../../pnpm-workspace.yaml` — `nodeOptions: --import=tsx`
 [^cli-bin]: `../../packages/cli/src/bin.ts` — the guarded tsx registration
-[^vitest-setup]: `../../vitest.setup.ts` — the silk-closure plus pnpm-plugin-silk build filter
+[^vitest-setup]: `../../vitest.setup.ts` — the silk-closure build filter

@@ -8,14 +8,16 @@ tags: [tooling, security]
 sources:
   - id: plugin-biome
     resource: ../../plugin/hooks/pre-tool-use/biome-direct-deny.sh
+  - id: plugin-biome-nudge
+    resource: ../../plugin/hooks/pre-tool-use/biome-prefer-mcp.sh
   - id: claude-md
     resource: ../../CLAUDE.md
 generated:
   by: okfit/claude-code
-  at: 2026-11-09T19:54:23Z
+  at: 2026-12-01T07:45:44Z
 x-okfit-integrity:
   generated:
-    body: c7380202c3240799
+    body: c2ee55648d5bbad2
 ---
 
 # Run Biome only through biome_check or the three sanctioned root scripts
@@ -38,7 +40,8 @@ Never work around this hook or "fix" a config-resolution error it surfaces by ed
 
 ## The nudge is separate from the deny
 
-`biome-prefer-mcp` detects Biome run through Bash — directly or via a package-manager/turbo script whose nearest `package.json` mentions `biome` — and emits a once-per-session nudge toward `biome_check`. It emits no `permissionDecision`, so it never blocks; the deny hook's decision is authoritative on the same command. The nudge is suppressed inside a dispatched subagent (no `biome_check` tool there means the nudge would be a dead end), and it matches only when "biome" is the first token of a control-operator-delimited segment, not when it appears later in an argument or inside quoted prose.[^plugin-biome]
+`biome-prefer-mcp` speaks only for a package-manager or turbo script whose body in the project's root `package.json` mentions `biome` (`pnpm lint`, `npm run lint:fix`). Once per session it sends a reminder that the script works and that `biome_check` returns typed diagnostics for the next fix pass. It emits no `permissionDecision`, so it never blocks. On Claude Code the hook starts only for a Bash call whose command words name `npm`, `yarn`, `bun` or `turbo` (an `if` prefilter; `*npm*` covers pnpm), so a script named only inside a heredoc body draws no reminder there. It says nothing about a direct invocation, or about a script literally named `biome`: `biome-direct-deny` owns those, so no command draws a deny and a reminder together, which `plugin/__test__/pre-tool-use-biome-prefer-mcp.bats` pins. The reminder is suppressed inside a dispatched subagent (no `biome_check` tool there means it would be a dead end).[^plugin-biome-nudge]
 
 [^plugin-biome]: `../../plugin/hooks/pre-tool-use/biome-direct-deny.sh` — the deny hook; its nudge counterpart is `biome-prefer-mcp.sh` in the same directory
+[^plugin-biome-nudge]: `../../plugin/hooks/pre-tool-use/biome-prefer-mcp.sh`
 [^claude-md]: [CLAUDE.md](../../CLAUDE.md), "Key Commands"

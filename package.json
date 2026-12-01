@@ -20,6 +20,8 @@
 	"type": "module",
 	"scripts": {
 		"build": "turbo run build --log-order=grouped --log-prefix=none",
+		"catalog:check": "pnpm --filter '@savvy-web/pnpm-plugin-silk' run catalog:check",
+		"catalog:sync": "pnpm --filter '@savvy-web/pnpm-plugin-silk' run catalog:sync",
 		"check": "savvy check",
 		"ci:build": "CI=\"true\" turbo run build --log-order=grouped --output-logs=full --log-prefix=none",
 		"ci:test": "CI=\"true\" vitest run",
@@ -44,11 +46,11 @@
 	},
 	"devDependencies": {
 		"@effected/plugin": "catalog:effected",
-		"@okfit/plugin": "^0.6.1",
+		"@okfit/plugin": "^0.6.3",
 		"@savvy-web/changelog": "workspace:*",
 		"@savvy-web/silk": "workspace:*",
-		"@vitest-agent/plugin": "^6.2.3",
-		"tsx": "catalog:effected:build"
+		"@vitest-agent/plugin": "catalog:vitest-agent",
+		"tsx": "catalog:effected"
 	},
 	"engines": {
 		"node": ">=24.11.0"
@@ -56,7 +58,7 @@
 	"devEngines": {
 		"packageManager": {
 			"name": "pnpm",
-			"version": "12.24.0",
+			"version": "12.25.1",
 			"onFail": "download"
 		},
 		"runtime": [

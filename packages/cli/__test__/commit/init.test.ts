@@ -149,6 +149,22 @@ describe("runCommitInit Effect program", () => {
 		}),
 	);
 
+	it.effect("fails on a hook that is not valid UTF-8 and leaves its bytes alone", () =>
+		Effect.gen(function* () {
+			mkdirSync(join(testDir, ".husky"), { recursive: true });
+			// 0xFF is never valid UTF-8; a lenient read would write it back as U+FFFD.
+			const original = Buffer.concat([Buffer.from("#!/usr/bin/env sh\n# caf"), Buffer.from([0xff]), Buffer.from("\n")]);
+			writeFileSync(join(testDir, ".husky/commit-msg"), original);
+
+			const handler = runCommitInit({ force: false, config: "commitlint.config.ts" });
+			const error = yield* Effect.flip(Effect.provide(handler, TestLayer));
+
+			expect(error).toMatchObject({ _tag: "SectionFileError", operation: "read", path: ".husky/commit-msg" });
+			expect(error).toHaveProperty("cause.reason._tag", "InvalidData");
+			expect(readFileSync(join(testDir, ".husky/commit-msg")).equals(original)).toBe(true);
+		}),
+	);
+
 	it.effect("force-overwrites entire hook file", () =>
 		Effect.gen(function* () {
 			mkdirSync(join(testDir, ".husky"), { recursive: true });

@@ -209,6 +209,37 @@ describe("ChangesetLinter runs the kit's front matter rules", () => {
 		expect(messages[0].message).toContain("@x/nope is not a package of this workspace");
 	});
 
+	// The verdicts below are `@changesets/parse` 1.1.0's, which the kit's
+	// reader and CF rules follow since `@effected/changesets` 0.10.0.
+	const BODY = "\n\n## Bug Fixes\n\n- Fixed it\n";
+
+	it("refuses a front matter block that is a scalar", () => {
+		const messages = ChangesetLinter.validateContent(`---\nfalse\n---${BODY}`);
+		expect(messages.map((m) => [m.rule, m.line])).toEqual([["changeset-front-matter", 1]]);
+		expect(messages[0].message).toContain("must be a mapping of package names to release types");
+	});
+
+	it("reads a _ mapping as metadata, never as a package outside the workspace", () => {
+		const content = `---\n"@x/y": patch\n_:\n  pr: 12\n---${BODY}`;
+		expect(ChangesetLinter.validateContent(content, "a.md", { packages: ["@x/y"] })).toEqual([]);
+	});
+
+	it("refuses a _ key that is not a mapping, on its own line", () => {
+		const messages = ChangesetLinter.validateContent(`---\n"@x/y": patch\n_: 3\n---${BODY}`);
+		expect(messages.map((m) => [m.rule, m.line])).toEqual([["changeset-front-matter", 3]]);
+		expect(messages[0].message).toContain('"_" metadata block must be a mapping');
+	});
+
+	it("refuses a package name longer than 214 characters", () => {
+		const messages = ChangesetLinter.validateContent(`---\n"${"x".repeat(215)}": patch\n---${BODY}`);
+		expect(messages.map((m) => [m.rule, m.line])).toEqual([["changeset-package-name", 2]]);
+		expect(messages[0].message).toContain("can't exceed 214 characters");
+	});
+
+	it("accepts a 214-character package name", () => {
+		expect(ChangesetLinter.validateContent(`---\n"${"x".repeat(214)}": patch\n---${BODY}`)).toEqual([]);
+	});
+
 	describe("validate with packages", () => {
 		let dir: string;
 

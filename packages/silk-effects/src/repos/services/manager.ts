@@ -268,8 +268,8 @@ export class ReposManager extends Context.Service<ReposManager, ReposManagerShap
 	 *
 	 * @remarks
 	 * All git plumbing runs through `@effected/git`'s `Git` service (captured once
-	 * at layer construction; `Git.layer` requires `ChildProcessSpawner` at the app
-	 * edge), so the public method effects stay at `R = never`. The kit classifies
+	 * at layer construction; `Git.layer` requires `ChildProcessSpawner`,
+	 * `FileSystem` and `Path` at the app edge), so the public method effects stay at `R = never`. The kit classifies
 	 * git's exit-code/stderr taxonomy into typed failures, which are mapped onto
 	 * this module's {@link GitSubmoduleError} to keep the declared error unions.
 	 * @public

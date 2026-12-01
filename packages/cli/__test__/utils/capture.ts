@@ -17,7 +17,7 @@ import { TestTerminal } from "@effected/cli-kit/testing";
 import type { AudienceKind } from "@effected/env";
 import { CurrentRuntimeEnv } from "@effected/env";
 import type { Terminal } from "effect";
-import { Cause, ConfigProvider, Console, Effect, Exit, Layer, MutableRef, Option, Runtime, Stdio } from "effect";
+import { Cause, ConfigProvider, Console, Effect, Exit, Layer, Option, Runtime, Stdio } from "effect";
 
 import { FailureLine } from "../../src/internal/failure-line.js";
 import type { ReportEnv } from "../../src/internal/report.js";
@@ -144,9 +144,8 @@ export class Capture {
 		Effect.gen(function* () {
 			const stdout: Array<string> = [];
 			const stderr: Array<string> = [];
-			const exit = yield* CliExit;
 			const value = yield* effect.pipe(Effect.provideService(Console.Console, makeRecordingConsole(stdout, stderr)));
-			return { value, stdout, stderr, exitCode: MutableRef.get(exit.code) };
+			return { value, stdout, stderr, exitCode: yield* CliExit.get };
 		}).pipe(Effect.provide(CliExit.layer), Effect.provide(Capture.logger), Effect.provide(Capture.envFor(options)));
 
 	/**

@@ -52,7 +52,7 @@ the following packages against this repo's local prod artifacts:
 - This repo enforces a push guard against downstream loops carrying a live `file:`/`link:`
   override — its exact mechanics (what trips it, the `dev` branch exemption, the
   `packagesDerived: false` case) live in the dogfood skill's own Discipline section
-  (`SKILL.md`), not restated here: a summary copied into mail that crosses a repo boundary goes
+  and its discipline reference, not restated here: a summary copied into mail that crosses a repo boundary goes
   stale the moment the guard's implementation changes on this side, and you'd have no way to
   know. You are upstream here, so this does not gate you in THIS loop either way — but check any
   OTHER loop you're also participating in, where you may be downstream and actually linked.
@@ -86,7 +86,7 @@ round: 1
 
 ## 1. <short title>
 
-**File:line:** `packages/tsdown-plugins/src/report/collector.ts:142`
+**File:line:** `packages/silk-effects/src/changesets/services/branch-analyzer.ts:142`
 
 **What we hand-rolled:**
 ```ts

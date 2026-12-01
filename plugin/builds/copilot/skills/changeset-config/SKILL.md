@@ -1,8 +1,6 @@
 ---
 name: changeset-config
-description: |-
-  The .changeset/config.json for Silk repos — the changelog tuple, the standard changesets fields, and the Silk-custom versionFiles and additionalScopes per-package options. Auto-loads when editing .changeset/config.json; user-invokable as /silk:changeset-config. Also use when: "what goes in .changeset/config.json", "versionFiles", "additionalScopes", "bump plugin.json with the package", "sync a manifest version", "which files belong to a package's release", "changelog config", "the changelog tuple", "updateInternalDependencies", "privatePackages", "is this a standard changesets field or a Silk one"
-   Applies to files matching: **/.changeset/config.json
+description: "Use when editing or explaining .changeset/config.json in a Silk repo: the changelog tuple, versionFiles, additionalScopes, and which fields are standard changesets and which are Silk's. Applies to files matching: **/.changeset/config.json"
 ---
 
 # .changeset/config.json

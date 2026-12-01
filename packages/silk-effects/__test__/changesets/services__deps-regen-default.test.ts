@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { afterEach, describe, expect, it } from "@effect/vitest";
+import { GitFixture } from "@effected/git/testing";
 import { WorkspaceDiscovery, Workspaces } from "@effected/workspaces";
 import { Effect, Layer } from "effect";
 import { ConfigInspector } from "../../src/changesets/services/config-inspector.js";
@@ -34,13 +35,7 @@ function git(cwd: string, ...args: string[]): string {
 	return execFileSync("git", args, {
 		cwd,
 		encoding: "utf8",
-		env: {
-			...process.env,
-			GIT_AUTHOR_NAME: "Test",
-			GIT_AUTHOR_EMAIL: "t@example.com",
-			GIT_COMMITTER_NAME: "Test",
-			GIT_COMMITTER_EMAIL: "t@example.com",
-		},
+		env: { ...process.env, ...GitFixture.env },
 	});
 }
 
@@ -123,7 +118,6 @@ describe("DepsRegenDefault — silk gating end-to-end (#209 semantics through th
 			)}\n`,
 		);
 		git(dir, "init", "--quiet", "-b", "main");
-		git(dir, "config", "commit.gpgsign", "false");
 		git(dir, "add", "-A");
 		git(dir, "commit", "--quiet", "-m", "base commit");
 
@@ -236,7 +230,6 @@ describe("DepsRegenDefault — genuinely publishable package (regression: publis
 			)}\n`,
 		);
 		git(dir, "init", "--quiet", "-b", "main");
-		git(dir, "config", "commit.gpgsign", "false");
 		git(dir, "add", "-A");
 		git(dir, "commit", "--quiet", "-m", "base commit");
 
@@ -338,7 +331,6 @@ describe("DepsRegenDefault — worktree freshness (regression: stale WorkspaceDi
 		);
 
 		git(dir, "init", "--quiet", "-b", "main");
-		git(dir, "config", "commit.gpgsign", "false");
 		git(dir, "add", "-A");
 		git(dir, "commit", "--quiet", "-m", "base commit");
 
@@ -461,7 +453,6 @@ describe("DepsRegenDefault — merge-base authorship filter (regression: #258)",
 		);
 
 		git(dir, "init", "--quiet", "-b", "main");
-		git(dir, "config", "commit.gpgsign", "false");
 		git(dir, "add", "-A");
 		git(dir, "commit", "--quiet", "-m", "base commit");
 
@@ -572,7 +563,6 @@ describe("DepsRegenDefault — ChangesetConfig freshness (regression: #229 long-
 			)}\n`,
 		);
 		git(dir, "init", "--quiet", "-b", "main");
-		git(dir, "config", "commit.gpgsign", "false");
 		git(dir, "add", "-A");
 		git(dir, "commit", "--quiet", "-m", "base commit");
 
@@ -678,7 +668,6 @@ describe("DepsRegenDefault — a stable-named changeset at the merge base is pro
 			].join("\n"),
 		);
 		git(dir, "init", "--quiet", "-b", "main");
-		git(dir, "config", "commit.gpgsign", "false");
 		git(dir, "add", "-A");
 		git(dir, "commit", "--quiet", "-m", "base commit (branch A merged, unreleased)");
 
@@ -820,7 +809,6 @@ describe("DepsRegenDefault — config-dependency bump between refs (#674 / effec
 		writeFileSync(join(dir, "node_modules", ".modules.yaml"), `storeDir: ${JSON.stringify(store)}\n`);
 
 		git(dir, "init", "--quiet", "-b", "main");
-		git(dir, "config", "commit.gpgsign", "false");
 		git(dir, "add", "-A");
 		git(dir, "commit", "--quiet", "-m", "base commit");
 
@@ -962,7 +950,6 @@ describe("DepsRegenDefault — long-lived host sees worktree changes between pla
 		);
 		files.setup?.(dir);
 		git(dir, "init", "--quiet", "-b", "main");
-		git(dir, "config", "commit.gpgsign", "false");
 		git(dir, "add", "-A");
 		git(dir, "commit", "--quiet", "-m", "base commit");
 		return dir;

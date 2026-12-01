@@ -36,7 +36,6 @@
  * @internal
  */
 
-import type { Block } from "@effected/cli-kit";
 import { Doc } from "@effected/cli-kit";
 import { Repos } from "@savvy-web/silk-effects";
 import { Effect, Option } from "effect";
@@ -77,28 +76,27 @@ export const runReposRemove = (cwd: string, name: string | undefined, options: R
 		}
 		const manager = yield* Repos.ReposManager;
 		const result = yield* manager.remove(cwd, target);
-		const blocks: Array<Block> = [
-			Report.ok(`${result.name}: removed (${result.path})`, "staged — review and commit"),
-			Doc.codeBlock(result.commitMessage),
-		];
-		const lost: Array<Block> = result.removedNotes.map((note) =>
-			Doc.paragraph(`note ${note.id} (${note.ref}) was removed with the entry — promote it first if it is durable`),
-		);
-		// `add` has an `orientation` parameter but does not resurrect anything on
-		// its own, so anyone re-vendoring after this loses the block unless they
-		// are handed it here, while it still exists.
-		if (result.removedEntry.orientation) {
-			lost.push(
+		const lost = Doc.concat(
+			result.removedNotes.map((note) =>
+				Doc.paragraph(`note ${note.id} (${note.ref}) was removed with the entry — promote it first if it is durable`),
+			),
+			// `add` has an `orientation` parameter but does not resurrect anything on
+			// its own, so anyone re-vendoring after this loses the block unless they
+			// are handed it here, while it still exists.
+			result.removedEntry.orientation !== undefined && [
 				Doc.paragraph(
 					`the orientation block for ${result.name} was removed with the entry and add will NOT restore it — re-vendoring? capture it now:`,
 				),
 				Doc.codeBlock(JSON.stringify(result.removedEntry.orientation, null, 2), "json"),
-			);
-		}
-		if (lost.length > 0) {
-			blocks.push(Doc.callout("warning", lost));
-		}
-		yield* Report.print(blocks);
+			],
+		);
+		yield* Report.print(
+			Doc.concat(
+				Report.ok(`${result.name}: removed (${result.path})`, "staged — review and commit"),
+				Doc.codeBlock(result.commitMessage),
+				lost.length > 0 && Doc.callout("warning", lost),
+			),
+		);
 	}).pipe(
 		Effect.catchTag("ReposConfigError", (error) =>
 			error.kind === "missing" ? ReposCli.nothingVendored : ReposCli.fail("remove the repo")(error),

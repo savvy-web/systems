@@ -43,8 +43,7 @@
  * @internal
  */
 
-import type { Block } from "@effected/cli-kit";
-import { CliExit, CliInteractive } from "@effected/cli-kit";
+import { CliExit, CliInteractive, Doc } from "@effected/cli-kit";
 import { Repos } from "@savvy-web/silk-effects";
 import { Effect } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
@@ -102,25 +101,22 @@ export const runReposRestore = (cwd: string, names: ReadonlyArray<string>, optio
 		}
 		const manager = yield* Repos.ReposManager;
 		const result = yield* manager.restore(cwd, targets.length > 0 ? targets : undefined);
-		const blocks: Array<Block> = [
-			...result.restored.map((entry) => Report.ok(`${entry.name}: restored to ${entry.commit}`)),
-			...result.skippedClean.map((name) => Report.skip(`${name}: clean — skipped`)),
-		];
 		// Reporting a reset that ran while the tree stayed dirty as a plain
 		// success is what let a nested-submodule divergence look repaired for
 		// months. Say it, and set a failing exit code so a script notices.
-		for (const name of result.stillDirty) {
-			blocks.push(
-				Report.fail(`${name}: reset ran but the worktree is STILL dirty; run \`savvy repos status --drift\``),
-			);
-		}
 		if (result.stillDirty.length > 0) {
 			yield* CliExit.set(1);
 		}
-		if (result.restored.length === 0 && result.skippedClean.length === 0) {
-			blocks.push(Report.ok("nothing to restore"));
-		}
-		yield* Report.print(blocks);
+		yield* Report.print(
+			Doc.concat(
+				result.restored.map((entry) => Report.ok(`${entry.name}: restored to ${entry.commit}`)),
+				result.skippedClean.map((name) => Report.skip(`${name}: clean — skipped`)),
+				result.stillDirty.map((name) =>
+					Report.fail(`${name}: reset ran but the worktree is STILL dirty; run \`savvy repos status --drift\``),
+				),
+				result.restored.length === 0 && result.skippedClean.length === 0 && Report.ok("nothing to restore"),
+			),
+		);
 	}).pipe(
 		Effect.catchTag("ReposConfigError", (error) =>
 			error.kind === "missing" ? ReposCli.nothingVendored : ReposCli.fail("restore the vendored repos")(error),

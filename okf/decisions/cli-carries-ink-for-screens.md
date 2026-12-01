@@ -6,7 +6,7 @@ status: stable
 tags: [deps, architecture, performance]
 generated:
   by: okfit/claude-code
-  at: 2026-11-12T03:36:35Z
+  at: 2026-12-01T07:45:44Z
 sources:
   - id: cli-manifest
     resource: ../../packages/cli/package.json
@@ -29,7 +29,7 @@ verified:
     at: 2026-11-12T03:50:40Z
 x-okfit-integrity:
   generated:
-    body: d9db7daba787b28c
+    body: c1b21bd4f9e622e7
   verified:
     by: human:spencer
     at: 2026-11-12T03:50:40Z
@@ -46,7 +46,7 @@ The `feat/interactive-cli` work moved `savvy`'s prompts, confirmations and live 
 
 ## Decision
 
-Declare `ink` and `react` as regular `dependencies` of `@savvy-web/cli`, spelled `catalog:effected:build`, the toolchain catalog `@effected/pnpm-plugin-effected` serves for both, and `@types/react` as a devDependency. Every install of cli, and therefore of silk, carries `ink`, `react` and ink's own `react-reconciler` and `yoga-layout`.[^cli-manifest]
+Declare `ink` and `react` as regular `dependencies` of `@savvy-web/cli`, spelled `catalog:effected`, the catalog `@effected/pnpm-plugin-effected` serves both through (its separate `effected:build` catalog was folded into `effected` at plugin 0.28.0), and `@types/react` as a devDependency. Every install of cli, and therefore of silk, carries `ink`, `react` and ink's own `react-reconciler` and `yoga-layout`.[^cli-manifest]
 
 The weight is paid on disk, not at run time. JSX lives only in a screen's own `.tsx` module, reached only through a dynamic `import()` on the path that draws: a person at a terminal. No command module statically imports `ink` or `react`. The one screen today, `src/commands/clean/view.tsx`, exports `cleanView` by name and is loaded with `import("./clean/view.js")` only on `savvy clean`'s interactive branch; `CliUi.lazy(() => import(...))` is another acceptable way to defer the load, though nothing here uses it. The kit's own widgets (`Select`, `Confirm`, `MultiSelect`, `TextInput`, shown through `CliUi.prompt`/`CliUi.fallback`) load Ink themselves only when they mount. An agent, CI, or a pipe answers every prompt from its non-interactive fallback without loading React — `confirmDestructive` returns before any screen is built, and `savvy clean` takes its plain path.[^confirm][^clean]
 
@@ -60,7 +60,7 @@ The weight is paid on disk, not at run time. JSX lives only in a screen's own `.
 
 - Every silk and cli install is heavier by ink, react, react-reconciler and yoga-layout, even where no one ever draws a screen.
 - Process start-up does not grow: nothing on a non-interactive path imports the screen modules.
-- An `ink` or `react` major bump is now a cli dependency bump, managed through the kit's `effected:build` catalog like any other.
+- An `ink` or `react` major bump is now a cli dependency bump, managed through the kit's `effected` catalog like any other.
 - A new screen must stay behind a dynamic import on its drawing path (a plain `import()` or `CliUi.lazy`). A static `ink`/`react` import in a command module would load React on every run.
 
 [^cli-manifest]: `../../packages/cli/package.json`

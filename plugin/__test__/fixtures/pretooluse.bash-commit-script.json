@@ -1,0 +1,9 @@
+{
+	"session_id": "test-bash-commit-script",
+	"hook_event_name": "PreToolUse",
+	"tool_name": "Bash",
+	"tool_use_id": "toolu_commit_script_03",
+	"tool_input": {
+		"command": "bash \"/opt/plugins/silk/skills/commit-create/scripts/commit.sh\" /tmp/msg.txt"
+	}
+}

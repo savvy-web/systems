@@ -24,6 +24,7 @@ coverage/
 pnpm-publish-summary.json
 pnpm-release.json
 .changeset/status.json
+.changeset/catalog-sync.commit.txt
 # Environment files (keep .example files committed)
 .env
 .env.local

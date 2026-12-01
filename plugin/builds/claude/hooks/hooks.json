@@ -82,6 +82,55 @@
 							"bash",
 							"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use/biome-prefer-mcp.sh"
 						],
+						"if": "Bash(*npm*)",
+						"timeout": 5
+					}
+				]
+			},
+			{
+				"matcher": "Bash",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "env",
+						"args": [
+							"PLUGINFINITY_EVENT=PreToolUse",
+							"bash",
+							"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use/biome-prefer-mcp.sh"
+						],
+						"if": "Bash(*yarn*)",
+						"timeout": 5
+					}
+				]
+			},
+			{
+				"matcher": "Bash",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "env",
+						"args": [
+							"PLUGINFINITY_EVENT=PreToolUse",
+							"bash",
+							"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use/biome-prefer-mcp.sh"
+						],
+						"if": "Bash(*bun*)",
+						"timeout": 5
+					}
+				]
+			},
+			{
+				"matcher": "Bash",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "env",
+						"args": [
+							"PLUGINFINITY_EVENT=PreToolUse",
+							"bash",
+							"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use/biome-prefer-mcp.sh"
+						],
+						"if": "Bash(*turbo*)",
 						"timeout": 5
 					}
 				]
@@ -121,7 +170,7 @@
 				]
 			},
 			{
-				"matcher": "mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*",
+				"matcher": "mcp__(plugin_.+_)?(gk|gitkraken|GitKraken)__.*|mcp__(plugin_.+_)?github(-[^_].*)?__.*",
 				"hooks": [
 					{
 						"type": "command",
@@ -136,7 +185,7 @@
 				]
 			},
 			{
-				"matcher": "mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*",
+				"matcher": "mcp__(plugin_.+_)?(gk|gitkraken|GitKraken)__.*|mcp__(plugin_.+_)?github(-[^_].*)?__.*",
 				"hooks": [
 					{
 						"type": "command",
@@ -153,7 +202,7 @@
 				]
 			},
 			{
-				"matcher": "Read|Write|Edit",
+				"matcher": "Read",
 				"hooks": [
 					{
 						"type": "command",
@@ -163,6 +212,39 @@
 							"bash",
 							"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use/commit-fs.sh"
 						],
+						"if": "Read(//**/.claude/cache/**)",
+						"timeout": 5
+					}
+				]
+			},
+			{
+				"matcher": "Write",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "env",
+						"args": [
+							"PLUGINFINITY_EVENT=PreToolUse",
+							"bash",
+							"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use/commit-fs.sh"
+						],
+						"if": "Write(//**/.claude/cache/**)",
+						"timeout": 5
+					}
+				]
+			},
+			{
+				"matcher": "Edit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "env",
+						"args": [
+							"PLUGINFINITY_EVENT=PreToolUse",
+							"bash",
+							"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use/commit-fs.sh"
+						],
+						"if": "Edit(//**/.claude/cache/**)",
 						"timeout": 5
 					}
 				]
@@ -185,7 +267,7 @@
 				]
 			},
 			{
-				"matcher": "mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*",
+				"matcher": "mcp__(plugin_.+_)?(gk|gitkraken|GitKraken)__.*|mcp__(plugin_.+_)?github(-[^_].*)?__.*",
 				"hooks": [
 					{
 						"type": "command",
@@ -255,7 +337,7 @@
 		],
 		"PostToolUse": [
 			{
-				"matcher": "Write|Edit",
+				"matcher": "Write",
 				"hooks": [
 					{
 						"type": "command",
@@ -265,6 +347,23 @@
 							"bash",
 							"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use/changeset-validate-changeset.sh"
 						],
+						"if": "Write(//**/*.changeset/*.md)",
+						"timeout": 15
+					}
+				]
+			},
+			{
+				"matcher": "Edit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "env",
+						"args": [
+							"PLUGINFINITY_EVENT=PostToolUse",
+							"bash",
+							"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use/changeset-validate-changeset.sh"
+						],
+						"if": "Edit(//**/*.changeset/*.md)",
 						"timeout": 15
 					}
 				]
@@ -280,6 +379,23 @@
 							"bash",
 							"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use/commit-bash.sh"
 						],
+						"if": "Bash(*commit*)",
+						"timeout": 15
+					}
+				]
+			},
+			{
+				"matcher": "Bash",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "env",
+						"args": [
+							"PLUGINFINITY_EVENT=PostToolUse",
+							"bash",
+							"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use/commit-bash.sh"
+						],
+						"if": "Bash(*gh pr *)",
 						"timeout": 15
 					}
 				]

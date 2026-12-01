@@ -1,0 +1,29 @@
+#!/usr/bin/env sh
+# Pre-push hook. Savvy owns any MANAGED SECTION it adds here; custom checks go
+# above, below, or between those markers, as in .husky/pre-commit.
+# `git push --no-verify` bypasses it, as with every husky hook.
+
+ROOT=$(git rev-parse --show-toplevel)
+
+in_ci() { [ -n "$CI" ] || [ -n "$GITHUB_ACTIONS" ]; }
+
+# The pnpm config dependency's catalogs (rolldown-pnpm-config's pre-push gate).
+# Build first: `sync --local` reads the BUILT pnpmfile, and a `pnpm:up` +
+# `pnpm:export` without a rebuild leaves it serving the old ranges. Turbo caches
+# the build, so an unchanged plugin costs nothing. The gate checks membership
+# (every publishable @savvy-web/* package is in the silk catalog) and that
+# pnpm-workspace.yaml's lint catalogs match what the plugin serves. It calls the
+# CLI directly: `catalog:check --local` would be `sync --check --local`, a usage
+# error. Version drift is deliberately NOT checked here: a branch with a changeset
+# is always "behind" until the release PR's Catalog Sync job runs.
+if ! in_ci; then
+	if ! (cd "$ROOT" && pnpm exec turbo run build --filter=@savvy-web/pnpm-plugin-silk --output-logs=errors-only >/dev/null 2>&1); then
+		echo "pnpm-plugin-silk: the build failed - push blocked." >&2
+		echo "  See: pnpm exec turbo run build --filter=@savvy-web/pnpm-plugin-silk" >&2
+		exit 1
+	fi
+	if ! (cd "$ROOT/packages/pnpm-plugin-silk" && pnpm exec rolldown-pnpm-config sync --local lib/build/pnpm-config.plugin.ts >&2); then
+		echo "pnpm-plugin-silk: catalogs are out of sync - push blocked." >&2
+		exit 1
+	fi
+fi

@@ -66,9 +66,7 @@ function getWrittenPath(calls: Array<unknown[]>, index: number): string {
 
 /** A Git stub whose `remoteUrl` yields the given outcome (the kit returns TRIMMED urls). */
 const gitRemoteStub = (result: Effect.Effect<Option.Option<string>, GitCommandError>) =>
-	Layer.succeed(Git, {
-		remoteUrl: () => result,
-	} as never);
+	Git.layerTest({ remoteUrl: () => result });
 
 /** Run detectGitHubRepo against a stubbed Git service. */
 const detectWith = (result: Effect.Effect<Option.Option<string>, GitCommandError>) =>

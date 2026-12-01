@@ -20,6 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
+import { GitFixture } from "@effected/git/testing";
 import { Effect, Layer } from "effect";
 
 import { ConfigurationError, GitError } from "../../src/changesets/errors.js";
@@ -52,13 +53,7 @@ function git(cwd: string, ...args: string[]): string {
 	return execFileSync("git", args, {
 		cwd,
 		encoding: "utf8",
-		env: {
-			...process.env,
-			GIT_AUTHOR_NAME: "Test",
-			GIT_AUTHOR_EMAIL: "t@example.com",
-			GIT_COMMITTER_NAME: "Test",
-			GIT_COMMITTER_EMAIL: "t@example.com",
-		},
+		env: { ...process.env, ...GitFixture.env },
 	});
 }
 
@@ -68,7 +63,6 @@ function setupGitFixture(opts: GitFixtureOptions): { dir: string; layer: Layer.L
 	const featureBranch = opts.featureBranch ?? "feature/test";
 
 	git(dir, "init", "--quiet", "-b", baseBranch);
-	git(dir, "config", "commit.gpgsign", "false");
 
 	// Base files. Always seed at least one file so the initial commit has
 	// content — empty commits would require `--allow-empty` and would alter
@@ -344,7 +338,6 @@ describe("BranchAnalyzer.analyzeBranch", () => {
 			const dir = mkdtempSync(join(tmpdir(), "ba-cfg-fail-"));
 			trash.push(dir);
 			git(dir, "init", "--quiet", "-b", "main");
-			git(dir, "config", "commit.gpgsign", "false");
 			writeFileSync(join(dir, "f.md"), "");
 			git(dir, "add", "-A");
 			git(dir, "commit", "--quiet", "-m", "base");

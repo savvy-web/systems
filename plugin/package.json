@@ -8,6 +8,7 @@
 	"scripts": {
 		"build": "node node_modules/pluginfinity/bin/pluginfinity.js build",
 		"build:check": "node node_modules/pluginfinity/bin/pluginfinity.js build --check",
+		"lint:prose": "node node_modules/pluginfinity/bin/pluginfinity.js lint --max 437",
 		"test:hooks": "NODE_OPTIONS= bash __test__/run-tests.sh",
 		"validate": "node node_modules/pluginfinity/bin/pluginfinity.js validate"
 	},
@@ -16,7 +17,7 @@
 		"@effected/workspaces": "catalog:effected",
 		"@savvy-web/silk-core": "workspace:*",
 		"effect": "catalog:effected",
-		"pluginfinity": "^0.4.1",
-		"vitest": "^5.1.0"
+		"pluginfinity": "^0.6.0",
+		"vitest": "catalog:vitest"
 	}
 }

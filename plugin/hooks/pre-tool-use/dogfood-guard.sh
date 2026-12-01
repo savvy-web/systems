@@ -6,8 +6,7 @@ set -euo pipefail
 # MCP server's create_pull_request / update_pull_request / push_files) --
 # deny pushing or opening a PR while THIS repo's tree carries a machine-local
 # dogfood link. See skills/dogfood/SKILL.md for the full protocol; this is
-# the enforced half of its "no push / no PR while linked" discipline
-# (docs/superpowers/specs/2026-07-16-dogfood-mailbox-skill-design.md).
+# the enforced half of its "no push / no PR while linked" discipline.
 #
 # The hazard is NOT publishing: pnpm-workspace.yaml is never published, and a
 # published manifest carries registry ranges, with workspace:* transformed to
@@ -120,18 +119,11 @@ case "$TOOL" in
 			applicable=1
 		fi
 		;;
-	mcp__gk__*|mcp__gitkraken__*|mcp__GitKraken__*|mcp__github__*|mcp__github-*__*)
-		case "$TOOL" in
-			mcp__gk__*) OP="${TOOL#mcp__gk__}" ;;
-			mcp__gitkraken__*) OP="${TOOL#mcp__gitkraken__}" ;;
-			mcp__GitKraken__*) OP="${TOOL#mcp__GitKraken__}" ;;
-			mcp__github__*) OP="${TOOL#mcp__github__}" ;;
-			mcp__github-*__*)
-				REST="${TOOL#mcp__github-}"
-				OP="${REST#*__}"
-				;;
-			*) OP="" ;;
-		esac
+	mcp__*)
+		# Unprefixed and plugin-namespaced GitKraken and GitHub servers; any
+		# other MCP tool is not this guard's business.
+		silk_mcp_split "$TOOL" || exit 0
+		OP="$SILK_MCP_OP"
 		case "$OP" in
 			git_push|pull_request_create|create_pull_request|update_pull_request|push_files) applicable=1 ;;
 		esac
