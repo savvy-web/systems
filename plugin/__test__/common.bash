@@ -261,6 +261,25 @@ make_repo_project() {
 	echo "$CLAUDE_PROJECT_DIR"
 }
 
+# silkify <dir> — make <dir> a Silk workspace as the SessionStart hooks see one
+# (silk_is_workspace in hooks/lib/silk/hook-env.sh): a root package.json that
+# depends on @savvy-web/silk. An existing package.json is kept and extended.
+silkify() {
+	local dir="$1" pkg="$1/package.json" tmp
+	mkdir -p "$dir"
+	[ -f "$pkg" ] || printf '{}\n' >"$pkg"
+	tmp="${pkg}.tmp"
+	jq '.devDependencies = ((.devDependencies // {}) + {"@savvy-web/silk": "^1.0.0"})' "$pkg" >"$tmp"
+	mv "$tmp" "$pkg"
+}
+
+# make_silk_project — make_repo_project, then silkify it, and echo the path.
+make_silk_project() {
+	make_repo_project >/dev/null
+	silkify "$CLAUDE_PROJECT_DIR"
+	echo "$CLAUDE_PROJECT_DIR"
+}
+
 # init_push_repo — throwaway git repo with a committed `main` and a checked-out
 # `feature` branch; exports CLAUDE_PROJECT_DIR to it and echoes the path.
 init_push_repo() {

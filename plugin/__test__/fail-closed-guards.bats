@@ -19,7 +19,7 @@
 
 load common
 
-GUARD_MATCHER_MCP='mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*'
+GUARD_MATCHER_MCP='mcp__(plugin_.+_)?(gk|gitkraken|GitKraken)__.*|mcp__(plugin_.+_)?github(-[^_].*)?__.*'
 GUARD_MATCHER_ENV_FS='Read|Write|Edit|MultiEdit|NotebookEdit|Grep'
 
 # entry_env <script> <matcher> — print the built entry's VAR=value pairs, one
@@ -86,6 +86,34 @@ expect_fail_closed_deny() {
 	! entry_env hooks/pre-tool-use/biome-prefer-mcp.sh Bash | grep -q FAIL_CLOSED
 	! entry_env hooks/pre-tool-use/commit-mcp.sh "$GUARD_MATCHER_MCP" | grep -q FAIL_CLOSED
 	! entry_env hooks/pre-tool-use/commit-fs.sh 'Read|Write|Edit' | grep -q FAIL_CLOSED
+	done
+}
+
+# The built MCP matcher is a regular expression the host applies to the tool
+# name. A server installed by a plugin is named mcp__plugin_<plugin>_<server>__<tool>
+# on Claude Code (silk's own is mcp__plugin_silk_savvy-mcp__<tool>), so the
+# matcher must reach those names too or the guards never start for them.
+@test "the built MCP matcher matches unprefixed and plugin-namespaced GitKraken/GitHub tools" {
+	local hooks_json="$PLUGIN_DIR/builds/claude/hooks/hooks.json" m t
+	m=$(jq -r '[.hooks.PreToolUse[] | select(.hooks[] | (.args // []) | last | endswith("repos-mcp-guard.sh"))][0].matcher' "$hooks_json")
+	[ "$m" = "$GUARD_MATCHER_MCP" ]
+	for t in mcp__gk__git_push mcp__gitkraken__git_push mcp__GitKraken__git_push \
+		mcp__github__push_files mcp__github-savvy-web__push_files \
+		mcp__plugin_gitkraken_gitkraken__git_push mcp__plugin_gitkraken_gk__git_push \
+		mcp__plugin_gitkraken_GitKraken__git_push mcp__plugin_github_github__push_files \
+		mcp__plugin_my-tools_github-savvy-web__push_files; do
+		echo "should match: $t"
+		printf '%s\n' "$t" | grep -Eqx "$m"
+	done
+	for t in Bash mcp__plugin_silk_savvy-mcp__biome_check mcp__plugin_okfit_mcp__get_concept \
+		mcp__notgithub__push_files mcp__claude_ai_Linear__get_issue; do
+		echo "should not match: $t"
+		! printf '%s\n' "$t" | grep -Eqx "$m"
+	done
+	# All three scripts on the MCP matcher are registered under the same one.
+	local s
+	for s in commit-mcp.sh repos-mcp-guard.sh dogfood-guard.sh; do
+		jq -e --arg m "$m" --arg s "$s" '[.hooks.PreToolUse[] | select(.matcher == $m) | .hooks[] | select((.args // []) | last | endswith($s))] | length == 1' "$hooks_json" >/dev/null
 	done
 }
 

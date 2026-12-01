@@ -1,10 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# PostToolUse hook (matcher: Bash): after a commit-related command (git commit,
-# gh pr create|edit) finishes, run `savvy commit hook post-commit-verify` and
-# relay its advice (commitlint failure, unsigned commit, missing Closes trailer)
-# as additionalContext. Never blocks; a broken CLI is logged and ignored.
+# PostToolUse hook (matcher: Bash): after a commit-related command finishes
+# (git commit, gh pr create|edit, or the commit-create skill's commit.sh), run
+# `savvy commit hook post-commit-verify` and relay its advice (commitlint
+# failure, unsigned commit, missing Closes trailer) as additionalContext.
+# Never blocks; a broken CLI is logged and ignored.
+#
+# Silent when the commit is fine: the CLI prints nothing then, and so does
+# this hook. It also stays silent when nothing was committed (an interrupted
+# run, or commit.sh refusing the message), because the CLI reads HEAD and
+# would report on an older commit.
+#
+# The Claude Code build registers this script under more than one `if` entry
+# (pluginfinity.config.ts), so one tool call can start it twice.
+# silk_claim_call lets only the first run through.
 
 # shellcheck source=../lib/pluginfinity/hook.sh
 . "$(dirname "$0")/../lib/pluginfinity/hook.sh"
@@ -21,6 +31,13 @@ INTERRUPTED=$(hook_input tool_response.interrupted)
 if ! bash "${SILK_HOOK_LIB}/is-commit-related.sh" "$COMMAND"; then
 	exit 0
 fi
+
+# commit.sh prints this line when it refuses a message, and commits nothing.
+case "$(hook_input tool_response)" in
+	*"COMMIT BLOCKED"*) exit 0 ;;
+esac
+
+silk_claim_call post-commit-verify || exit 0
 
 # Copilot runs hooks from the plugin root; the CLI must run in the project.
 hook_cd_project || true

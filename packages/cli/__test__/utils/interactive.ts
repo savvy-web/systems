@@ -33,7 +33,7 @@ import type { CliUiTestOptions, CliUiTestSession } from "@effected/cli-kit/ui/te
 import { CliUiTest } from "@effected/cli-kit/ui/testing";
 import { Audience, CurrentRuntimeEnv, TerminalEnv } from "@effected/env";
 import type { Fiber, Scope } from "effect";
-import { Console, Effect, Layer, MutableRef, Option } from "effect";
+import { Console, Effect, Layer, Option } from "effect";
 
 import type { ReportEnv } from "../../src/internal/report.js";
 import type { CaptureResult } from "./capture.js";
@@ -81,11 +81,10 @@ export class Interactive {
 				Effect.gen(function* () {
 					const stdout: Array<string> = [];
 					const stderr: Array<string> = [];
-					const exit = yield* CliExit;
 					const value = yield* effect.pipe(
 						Effect.provideService(Console.Console, makeRecordingConsole(stdout, stderr)),
 					);
-					return { value, stdout, stderr, exitCode: MutableRef.get(exit.code) };
+					return { value, stdout, stderr, exitCode: yield* CliExit.get };
 				}).pipe(Effect.provide(Layer.mergeAll(CliExit.layer, Capture.logger, env, session.layer))),
 			);
 			return { session, fiber };

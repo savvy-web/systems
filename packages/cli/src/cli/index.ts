@@ -127,7 +127,8 @@ const BaseLive = Layer.mergeAll(
  * `BranchAnalyzer.layer` AND re-exposes it for the surviving `config validate`
  * handler that yields it directly, so it is never constructed twice per run.
  * `BranchAnalyzer.layer`'s v4 requirements are `ConfigInspector |
- * ChildProcessSpawner` (the spawner flows up to `NodeServices.layer`).
+ * ChildProcessSpawner | FileSystem | Path` (the platform three flow up to
+ * `NodeServices.layer`).
  */
 const InspectorAndAnalyzerLive = Changesets.BranchAnalyzer.layer.pipe(
 	Layer.provideMerge(Changesets.ReleasePlanner.layer),

@@ -78,7 +78,7 @@
 			{
 				"type": "command",
 				"bash": "bash \"${PLUGIN_ROOT}/hooks/pre-tool-use/commit-mcp.sh\"",
-				"matcher": "mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*",
+				"matcher": "mcp__(plugin_.+_)?(gk|gitkraken|GitKraken)__.*|mcp__(plugin_.+_)?github(-[^_].*)?__.*",
 				"timeoutSec": 5,
 				"env": {
 					"PLUGINFINITY_EVENT": "PreToolUse"
@@ -87,7 +87,7 @@
 			{
 				"type": "command",
 				"bash": "bash \"${PLUGIN_ROOT}/hooks/pre-tool-use/repos-mcp-guard.sh\"",
-				"matcher": "mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*",
+				"matcher": "mcp__(plugin_.+_)?(gk|gitkraken|GitKraken)__.*|mcp__(plugin_.+_)?github(-[^_].*)?__.*",
 				"timeoutSec": 5,
 				"env": {
 					"PLUGINFINITY_EVENT": "PreToolUse",
@@ -116,7 +116,7 @@
 			{
 				"type": "command",
 				"bash": "bash \"${PLUGIN_ROOT}/hooks/pre-tool-use/dogfood-guard.sh\"",
-				"matcher": "mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*",
+				"matcher": "mcp__(plugin_.+_)?(gk|gitkraken|GitKraken)__.*|mcp__(plugin_.+_)?github(-[^_].*)?__.*",
 				"timeoutSec": 5,
 				"env": {
 					"PLUGINFINITY_EVENT": "PreToolUse",

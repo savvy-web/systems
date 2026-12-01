@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Background monitor: the fs-only half of the dogfood mailbox protocol (see
-// skills/dogfood/SKILL.md and docs/superpowers/specs/
-// 2026-07-16-dogfood-mailbox-skill-design.md). Watches two LOCAL things only
-// -- no network, ever, per the spec's monitor rule:
+// skills/dogfood/SKILL.md). Watches two LOCAL things only -- no network,
+// ever:
 //
 //   1. Inbound mailboxes ".claude/dogfood/<counterpart-id>/*.md" -- files
 //      newer than the loop's journaled `lastMail.in`, not yet notified. A
@@ -23,6 +22,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 const DOGFOOD_DIR = join(ROOT, ".claude", "dogfood");
 const POLL_MS = 2000;
+// Nothing loads the dogfood skill because a mail file was read (a skill's
+// `paths` only narrows loading), so every notification names it.
+const LOAD_SKILL = "Load the /silk:dogfood skill before you act on it.";
 
 // --- parsing --------------------------------------------------------------
 
@@ -437,7 +439,9 @@ export function diagnose(current, prev) {
 			if (file.mtimeMs > threshold) {
 				if (!notifiedSets.some((notified) => notified.has(file.name))) {
 					const fromLabel = journal && journal.id !== mailbox.id ? `${mailbox.id} (loop ${journal.id})` : mailbox.id;
-					lines.push(`dogfood mail from ${fromLabel}: ${file.kind} (round ${file.round}) — ${file.heading}`);
+					lines.push(
+						`dogfood mail from ${fromLabel}: ${file.kind} (round ${file.round}) — ${file.heading}. ${LOAD_SKILL}`,
+					);
 				}
 				for (const notified of notifiedSets) notified.add(file.name);
 			}
@@ -468,7 +472,9 @@ export function diagnose(current, prev) {
 			journal.snapshot.phase !== "unlinked" &&
 			!selfEcho
 		) {
-			lines.push(`dogfood: ball is ours in loop "${journal.id}" (phase: ${journal.snapshot.phase ?? "?"})`);
+			lines.push(
+				`dogfood: ball is ours in loop "${journal.id}" (phase: ${journal.snapshot.phase ?? "?"}). ${LOAD_SKILL}`,
+			);
 		}
 		nextJournals.set(journal.id, { signature });
 	}

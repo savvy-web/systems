@@ -15,8 +15,9 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { NodeServices } from "@effect/platform-node";
-import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
+import { afterAll, describe, expect, it } from "@effect/vitest";
 import { Git, GitCommandError, LsRemoteEntry } from "@effected/git";
+import { GitFixture } from "@effected/git/testing";
 import { Cause, Effect, Layer, Option } from "effect";
 import { REPOS_DIR } from "../../src/repos/constants.js";
 import type { GitSubmoduleError } from "../../src/repos/errors.js";
@@ -36,12 +37,23 @@ import { ReposConfigStore } from "../../src/repos/services/config-store.js";
 import { ReposLockdown } from "../../src/repos/services/lockdown.js";
 import { ReposManager, STALE_LOCK_MAX_AGE_MS } from "../../src/repos/services/manager.js";
 
-const GIT_ENV = {
-	GIT_AUTHOR_NAME: "Test",
-	GIT_AUTHOR_EMAIL: "t@example.com",
-	GIT_COMMITTER_NAME: "Test",
-	GIT_COMMITTER_EMAIL: "t@example.com",
-};
+/**
+ * `ReposManager` beside `GitFixture.layer`, for every suite that drives the
+ * live `Git.layer`. The fixture is a run-options REFERENCE read when a `Git`
+ * member runs, so it has to survive into the program's own context: merged
+ * here, at the outermost composition, it does. `Layer.provide`d underneath
+ * `ReposManager.layer` it would be consumed by the layer build and reach no
+ * spawn at all.
+ *
+ * It gives production's git spawns the same isolated environment the
+ * {@link git} helper gives the fixture's own: no global or system config, a
+ * fixed identity, no signing, and the `file` transport alone
+ * (`GIT_ALLOW_PROTOCOL=file`, with `protocol.file.allow` carried in the
+ * ENVIRONMENT, which is the only place a `submodule add`'s internal clone
+ * reads it from). Test-only: production code never carries a file-protocol
+ * allowance.
+ */
+const ReposManagerUnderFixture = Layer.mergeAll(ReposManager.layer, GitFixture.layer);
 
 // stdio pipes stderr rather than inheriting it: git's clone progress and
 // detached-HEAD advice otherwise leak into the test run's console. Failures
@@ -50,7 +62,7 @@ function git(cwd: string, ...args: string[]): string {
 	return execFileSync("git", args, {
 		cwd,
 		encoding: "utf8",
-		env: { ...process.env, ...GIT_ENV },
+		env: { ...process.env, ...GitFixture.env },
 		stdio: ["ignore", "pipe", "pipe"],
 	});
 }
@@ -100,11 +112,11 @@ describe("ReposManager.status — stubbed executor", () => {
 			// A Git stub whose ls-tree/ls-files list nothing — the path isn't
 			// tracked at HEAD or staged in the index, and the repo dir is absent
 			// so `status`/`revParse` are never consulted.
-			const gitStub = Layer.succeed(Git, {
+			const gitStub = Git.layerTest({
 				lsTree: () => Effect.succeed([]),
 				lsFiles: () => Effect.succeed([]),
 				status: () => Effect.succeed([]),
-			} as never);
+			});
 
 			const root = mkdtempSync(join(tmpdir(), "repos-manager-status-"));
 
@@ -137,7 +149,6 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 	function makeUpstream(): string {
 		const up = mkdtempSync(join(tmpdir(), "repos-manager-upstream-"));
 		git(up, "init", "--quiet", "-b", "main");
-		git(up, "config", "commit.gpgsign", "false");
 		mkdirSync(join(up, "src"), { recursive: true });
 		mkdirSync(join(up, "docs"), { recursive: true });
 		writeFileSync(join(up, "src", "keep.ts"), "export const keep = true;\n");
@@ -151,10 +162,6 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 	function makeHost(): string {
 		const host = mkdtempSync(join(tmpdir(), "repos-manager-host-"));
 		git(host, "init", "--quiet", "-b", "main");
-		// file:// submodule URLs need this in the HOST test repo right after init.
-		// Test-only: production code must never carry this flag.
-		execFileSync("git", ["config", "protocol.file.allow", "always"], { cwd: host });
-		git(host, "config", "commit.gpgsign", "false");
 		writeFileSync(join(host, "README.md"), "# host\n");
 		git(host, "add", "-A");
 		git(host, "commit", "--quiet", "-m", "initial");
@@ -165,7 +172,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 	function simulatePriorAdd(host: string, upstreamUrl: string, name: string, ref: string): void {
 		execFileSync("git", ["submodule", "add", upstreamUrl, `.repos/${name}`], {
 			cwd: host,
-			env: { ...process.env, ...GIT_ENV, GIT_ALLOW_PROTOCOL: "file" },
+			env: { ...process.env, ...GitFixture.env },
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		git(join(host, ".repos", name), "checkout", ref);
@@ -202,7 +209,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 					write: () => Effect.succeed(undefined),
 				} as never);
 
-				const managerLayer = ReposManager.layer.pipe(
+				const managerLayer = ReposManagerUnderFixture.pipe(
 					Layer.provide(configStoreReal),
 					Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 					Layer.provide(reposLockdownLayer),
@@ -306,7 +313,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 				write: () => Effect.succeed(undefined),
 			} as never);
 
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreReal),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -365,7 +372,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 				write: () => Effect.succeed(undefined),
 			} as never);
 
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreReal),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -415,7 +422,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 
 			execFileSync("git", ["submodule", "add", "--name", moduleName, upstreamUrl, `.repos/${name}`], {
 				cwd: host,
-				env: { ...process.env, ...GIT_ENV, GIT_ALLOW_PROTOCOL: "file" },
+				env: { ...process.env, ...GitFixture.env },
 				stdio: ["ignore", "pipe", "pipe"],
 			});
 			git(join(host, ".repos", name), "checkout", "1.0.0");
@@ -441,7 +448,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 				write: () => Effect.succeed(undefined),
 			} as never);
 
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreReal),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -494,7 +501,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 				write: () => Effect.succeed(undefined),
 			} as never);
 
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreReal),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -533,64 +540,54 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 
 	it.effect("registers an orphan manifest entry (no worktree, no .gitmodules section) and reports registered", () =>
 		Effect.gen(function* () {
-			const previousAllowProtocol = process.env.GIT_ALLOW_PROTOCOL;
-			process.env.GIT_ALLOW_PROTOCOL = "file";
-			try {
-				const up = makeUpstream();
-				const host = makeHost();
-				const name = "spec";
-				const upstreamUrl = `file://${up}`;
+			const up = makeUpstream();
+			const host = makeHost();
+			const name = "spec";
+			const upstreamUrl = `file://${up}`;
 
-				mkdirSync(join(host, ".repos"), { recursive: true });
-				writeFileSync(
-					join(host, ".repos", "config.json"),
-					JSON.stringify({
+			mkdirSync(join(host, ".repos"), { recursive: true });
+			writeFileSync(
+				join(host, ".repos", "config.json"),
+				JSON.stringify({
+					repos: { [name]: { url: upstreamUrl, ref: "1.0.0", purpose: "spec authority" } },
+				}),
+			);
+			// Deliberately no `simulatePriorAdd` -- this manifest entry has
+			// never been registered with git at all: no worktree, no
+			// `.gitmodules` section.
+
+			const configStoreReal = Layer.succeed(ReposConfigStore, {
+				exists: () => Effect.succeed(true),
+				read: () =>
+					Effect.succeed({
 						repos: { [name]: { url: upstreamUrl, ref: "1.0.0", purpose: "spec authority" } },
-					}),
-				);
-				// Deliberately no `simulatePriorAdd` -- this manifest entry has
-				// never been registered with git at all: no worktree, no
-				// `.gitmodules` section.
+					} as ReposManifestFile),
+				write: () => Effect.succeed(undefined),
+			} as never);
 
-				const configStoreReal = Layer.succeed(ReposConfigStore, {
-					exists: () => Effect.succeed(true),
-					read: () =>
-						Effect.succeed({
-							repos: { [name]: { url: upstreamUrl, ref: "1.0.0", purpose: "spec authority" } },
-						} as ReposManifestFile),
-					write: () => Effect.succeed(undefined),
-				} as never);
+			const managerLayer = ReposManagerUnderFixture.pipe(
+				Layer.provide(configStoreReal),
+				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
+				Layer.provide(reposLockdownLayer),
+				Layer.provide(NodeServices.layer),
+			);
+			const run = <A, E>(effect: Effect.Effect<A, E, ReposManager>) =>
+				effect.pipe(Effect.provide(managerLayer)) as Effect.Effect<A, E>;
 
-				const managerLayer = ReposManager.layer.pipe(
-					Layer.provide(configStoreReal),
-					Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
-					Layer.provide(reposLockdownLayer),
-					Layer.provide(NodeServices.layer),
-				);
-				const run = <A, E>(effect: Effect.Effect<A, E, ReposManager>) =>
-					effect.pipe(Effect.provide(managerLayer)) as Effect.Effect<A, E>;
+			const syncResult = yield* run(
+				Effect.gen(function* () {
+					const manager = yield* ReposManager;
+					return yield* manager.sync(host);
+				}),
+			);
 
-				const syncResult = yield* run(
-					Effect.gen(function* () {
-						const manager = yield* ReposManager;
-						return yield* manager.sync(host);
-					}),
-				);
+			expect(syncResult.registered).toEqual([name]);
+			expect(syncResult.initialized).toEqual([]);
+			expect(readdirSync(join(host, ".repos", name, "src"))).toContain("keep.ts");
 
-				expect(syncResult.registered).toEqual([name]);
-				expect(syncResult.initialized).toEqual([]);
-				expect(readdirSync(join(host, ".repos", name, "src"))).toContain("keep.ts");
-
-				const headRef = git(join(host, ".repos", name), "rev-parse", "HEAD").trim();
-				const tagRef = git(up, "rev-parse", "1.0.0").trim();
-				expect(headRef).toBe(tagRef);
-			} finally {
-				if (previousAllowProtocol === undefined) {
-					delete process.env.GIT_ALLOW_PROTOCOL;
-				} else {
-					process.env.GIT_ALLOW_PROTOCOL = previousAllowProtocol;
-				}
-			}
+			const headRef = git(join(host, ".repos", name), "rev-parse", "HEAD").trim();
+			const tagRef = git(up, "rev-parse", "1.0.0").trim();
+			expect(headRef).toBe(tagRef);
 		}),
 	);
 
@@ -619,7 +616,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 				write: () => Effect.succeed(undefined),
 			} as never);
 
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreReal),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -688,7 +685,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 					write: () => Effect.succeed(undefined),
 				} as never);
 
-				const managerLayer = ReposManager.layer.pipe(
+				const managerLayer = ReposManagerUnderFixture.pipe(
 					Layer.provide(configStoreReal),
 					Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 					Layer.provide(reposLockdownLayer),
@@ -730,7 +727,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 				// to stay present so `status` actually reaches `revParse`.
 				execFileSync("git", ["submodule", "add", upstreamUrl, `.repos/${name}`], {
 					cwd: host,
-					env: { ...process.env, ...GIT_ENV, GIT_ALLOW_PROTOCOL: "file" },
+					env: { ...process.env, ...GitFixture.env },
 					stdio: ["ignore", "pipe", "pipe"],
 				});
 				git(join(host, ".repos", name), "checkout", "1.0.0");
@@ -766,7 +763,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 					write: () => Effect.succeed(undefined),
 				} as never);
 
-				const managerLayer = ReposManager.layer.pipe(
+				const managerLayer = ReposManagerUnderFixture.pipe(
 					Layer.provide(configStoreReal),
 					Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 					Layer.provide(reposLockdownLayer),
@@ -784,7 +781,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 
 	describe("onStep progress", () => {
 		const managerFor = (manifest: ReposManifestFile) =>
-			ReposManager.layer.pipe(
+			ReposManagerUnderFixture.pipe(
 				Layer.provide(
 					Layer.succeed(ReposConfigStore, {
 						exists: () => Effect.succeed(true),
@@ -828,7 +825,7 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 				for (const name of ["spec", "other"]) {
 					execFileSync("git", ["submodule", "add", upstreamUrl, `.repos/${name}`], {
 						cwd: host,
-						env: { ...process.env, ...GIT_ENV, GIT_ALLOW_PROTOCOL: "file" },
+						env: { ...process.env, ...GitFixture.env },
 						stdio: ["ignore", "pipe", "pipe"],
 					});
 					git(join(host, ".repos", name), "checkout", "1.0.0");
@@ -919,29 +916,9 @@ describe("ReposManager.sync / status — real git", REAL_GIT_TIMEOUT, () => {
 });
 
 describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
-	// `git submodule add` does NOT honor repo-local `protocol.file.allow` config
-	// (unlike `submodule update --init`), so the production `add`/`pin` paths need
-	// this scoped globally for the child git processes they spawn. Test-only: the
-	// production code itself must never carry any file-protocol allowance.
-	let previousAllowProtocol: string | undefined;
-
-	beforeAll(() => {
-		previousAllowProtocol = process.env.GIT_ALLOW_PROTOCOL;
-		process.env.GIT_ALLOW_PROTOCOL = "file";
-	});
-
-	afterAll(() => {
-		if (previousAllowProtocol === undefined) {
-			delete process.env.GIT_ALLOW_PROTOCOL;
-		} else {
-			process.env.GIT_ALLOW_PROTOCOL = previousAllowProtocol;
-		}
-	});
-
 	function makeUpstream(): string {
 		const up = mkdtempSync(join(tmpdir(), "repos-manager-add-upstream-"));
 		git(up, "init", "--quiet", "-b", "main");
-		git(up, "config", "commit.gpgsign", "false");
 		mkdirSync(join(up, "src"), { recursive: true });
 		mkdirSync(join(up, "docs"), { recursive: true });
 		writeFileSync(join(up, "src", "keep.ts"), "export const keep = true;\n");
@@ -955,8 +932,6 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 	function makeHost(): string {
 		const host = mkdtempSync(join(tmpdir(), "repos-manager-add-host-"));
 		git(host, "init", "--quiet", "-b", "main");
-		execFileSync("git", ["config", "protocol.file.allow", "always"], { cwd: host });
-		git(host, "config", "commit.gpgsign", "false");
 		writeFileSync(join(host, "README.md"), "# host\n");
 		git(host, "add", "-A");
 		git(host, "commit", "--quiet", "-m", "initial");
@@ -973,7 +948,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 				const upstreamUrl = `file://${up}`;
 
 				const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-				const managerLayer = ReposManager.layer.pipe(
+				const managerLayer = ReposManagerUnderFixture.pipe(
 					Layer.provide(configStoreLayer),
 					Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 					Layer.provide(reposLockdownLayer),
@@ -1093,7 +1068,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 				const upstreamUrl = `file://${up}`;
 
 				const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-				const managerLayer = ReposManager.layer.pipe(
+				const managerLayer = ReposManagerUnderFixture.pipe(
 					Layer.provide(configStoreLayer),
 					Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 					Layer.provide(reposLockdownLayer),
@@ -1165,7 +1140,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 
 			// `pin` fails at the manifest lookup before any git call, so an empty
 			// Git stub satisfies `ReposManager.layer`'s requirement without spawning.
-			const gitStub = Layer.succeed(Git, {} as never);
+			const gitStub = Git.layerTest();
 
 			const pinExit = yield* Effect.exit(
 				Effect.gen(function* () {
@@ -1197,13 +1172,13 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			const upstreamBareDir = mkdtempSync(join(tmpdir(), "repos-manager-slug-upstream-"));
 			execFileSync("git", ["clone", "--bare", up, join(upstreamBareDir, "myrepo.git")], {
 				cwd: upstreamBareDir,
-				env: { ...process.env, ...GIT_ENV },
+				env: { ...process.env, ...GitFixture.env },
 				stdio: ["ignore", "pipe", "pipe"],
 			});
 			const upstreamUrl = `file://${join(upstreamBareDir, "myrepo.git")}`;
 
 			const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreLayer),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -1255,7 +1230,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			expect(stableSha).not.toBe(git(up, "rev-parse", "1.0.0^{commit}").trim());
 
 			const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreLayer),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -1299,7 +1274,6 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			const up1 = makeUpstream();
 			const up2 = mkdtempSync(join(tmpdir(), "repos-manager-add-upstream-"));
 			git(up2, "init", "--quiet", "-b", "main");
-			git(up2, "config", "commit.gpgsign", "false");
 			mkdirSync(join(up2, "src"), { recursive: true });
 			writeFileSync(join(up2, "src", "other.ts"), "export const other = true;\n");
 			git(up2, "add", "-A");
@@ -1309,7 +1283,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			const host = makeHost();
 
 			const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreLayer),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -1398,7 +1372,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			const upstreamUrl = `file://${up}`;
 
 			const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreLayer),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -1448,7 +1422,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			const upstreamUrl = `file://${up}`;
 
 			const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreLayer),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -1499,7 +1473,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			const upstreamUrl = `file://${up}`;
 
 			const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreLayer),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -1542,7 +1516,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			const upstreamUrl = `file://${up}`;
 
 			const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreLayer),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -1590,7 +1564,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			const upstreamUrl = `file://${up}`;
 
 			const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-			const managerLayer = ReposManager.layer.pipe(
+			const managerLayer = ReposManagerUnderFixture.pipe(
 				Layer.provide(configStoreLayer),
 				Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 				Layer.provide(reposLockdownLayer),
@@ -1640,7 +1614,6 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 			Effect.gen(function* () {
 				const up = mkdtempSync(join(tmpdir(), "repos-manager-add-badref-upstream-"));
 				git(up, "init", "--quiet", "-b", "main");
-				git(up, "config", "commit.gpgsign", "false");
 				writeFileSync(join(up, "README.md"), "# up\n");
 				git(up, "add", "-A");
 				git(up, "commit", "--quiet", "-m", "initial");
@@ -1653,7 +1626,7 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 				const upstreamUrl = `file://${up}`;
 
 				const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-				const managerLayer = ReposManager.layer.pipe(
+				const managerLayer = ReposManagerUnderFixture.pipe(
 					Layer.provide(configStoreLayer),
 					Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 					Layer.provide(reposLockdownLayer),
@@ -1701,12 +1674,12 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 				// index"), so this test is a genuine proof the skip fired.
 				execFileSync("git", ["submodule", "add", "--depth", "1", upstreamUrl, `.repos/${name}`], {
 					cwd: host,
-					env: { ...process.env, ...GIT_ENV, GIT_ALLOW_PROTOCOL: "file" },
+					env: { ...process.env, ...GitFixture.env },
 					stdio: ["ignore", "pipe", "pipe"],
 				});
 
 				const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-				const managerLayer = ReposManager.layer.pipe(
+				const managerLayer = ReposManagerUnderFixture.pipe(
 					Layer.provide(configStoreLayer),
 					Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 					Layer.provide(reposLockdownLayer),
@@ -1921,7 +1894,6 @@ describe("ReposManager.add / pin — real git", REAL_GIT_TIMEOUT, () => {
 });
 
 describe("ReposManager lockdown integration", REAL_GIT_TIMEOUT, () => {
-	let previousAllowProtocol: string | undefined;
 	// Every root `makeUpstream`/`makeHost` creates in this suite, so `afterAll`
 	// can restore write permission (lockdown may leave a tree read-only) before
 	// removing it — otherwise these tmp dirs leak on every run.
@@ -1947,17 +1919,7 @@ describe("ReposManager lockdown integration", REAL_GIT_TIMEOUT, () => {
 		chmodSync(dir, statSync(dir).mode | 0o200);
 	}
 
-	beforeAll(() => {
-		previousAllowProtocol = process.env.GIT_ALLOW_PROTOCOL;
-		process.env.GIT_ALLOW_PROTOCOL = "file";
-	});
-
 	afterAll(() => {
-		if (previousAllowProtocol === undefined) {
-			delete process.env.GIT_ALLOW_PROTOCOL;
-		} else {
-			process.env.GIT_ALLOW_PROTOCOL = previousAllowProtocol;
-		}
 		for (const root of createdRoots) {
 			makeRemovable(root);
 			rmSync(root, { recursive: true, force: true });
@@ -1974,7 +1936,6 @@ describe("ReposManager lockdown integration", REAL_GIT_TIMEOUT, () => {
 		const up = mkdtempSync(join(tmpdir(), "repos-manager-lockdown-upstream-"));
 		createdRoots.push(up);
 		git(up, "init", "--quiet", "-b", "main");
-		git(up, "config", "commit.gpgsign", "false");
 		mkdirSync(join(up, "src"), { recursive: true });
 		writeFileSync(join(up, "src", "keep.ts"), "export const keep = true;\n");
 		git(up, "add", "-A");
@@ -1998,8 +1959,6 @@ describe("ReposManager lockdown integration", REAL_GIT_TIMEOUT, () => {
 		const host = mkdtempSync(join(tmpdir(), "repos-manager-lockdown-host-"));
 		createdRoots.push(host);
 		git(host, "init", "--quiet", "-b", "main");
-		execFileSync("git", ["config", "protocol.file.allow", "always"], { cwd: host });
-		git(host, "config", "commit.gpgsign", "false");
 		writeFileSync(join(host, "README.md"), "# host\n");
 		git(host, "add", "-A");
 		git(host, "commit", "--quiet", "-m", "initial");
@@ -2010,7 +1969,7 @@ describe("ReposManager lockdown integration", REAL_GIT_TIMEOUT, () => {
 	function simulatePriorAdd(host: string, upstreamUrl: string, name: string, ref: string): void {
 		execFileSync("git", ["submodule", "add", upstreamUrl, `.repos/${name}`], {
 			cwd: host,
-			env: { ...process.env, ...GIT_ENV, GIT_ALLOW_PROTOCOL: "file" },
+			env: { ...process.env, ...GitFixture.env },
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		git(join(host, ".repos", name), "checkout", ref);
@@ -2049,7 +2008,7 @@ describe("ReposManager lockdown integration", REAL_GIT_TIMEOUT, () => {
 		return found;
 	}
 
-	const managerLayerWithLockdown = ReposManager.layer.pipe(
+	const managerLayerWithLockdown = ReposManagerUnderFixture.pipe(
 		Layer.provide(ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer))),
 		Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 		Layer.provide(reposLockdownLayer),
@@ -2447,10 +2406,10 @@ describe("ReposManager.status — propagates git failures", () => {
 				cwd: root,
 				stderr: "git exploded",
 			});
-			const failingGitStub = Layer.succeed(Git, {
+			const failingGitStub = Git.layerTest({
 				lsTree: () => Effect.fail(gitFailure),
 				status: () => Effect.fail(gitFailure),
-			} as never);
+			});
 
 			const exit = yield* Effect.exit(
 				Effect.gen(function* () {
@@ -2504,7 +2463,7 @@ describe("ReposManager.note", () => {
 
 	// `note` operates on the manifest only — no git command ever runs — so an
 	// empty Git stub satisfies `ReposManager.layer`'s requirement without spawning.
-	const gitStub = Layer.succeed(Git, {} as never);
+	const gitStub = Git.layerTest();
 
 	// Per-test provide is REQUIRED in both helpers: `configStore` is a parameter carrying the
 	// per-test manifest fixture, so the layer genuinely varies test by test.
@@ -2844,25 +2803,9 @@ describe("ReposManager.note", () => {
 });
 
 describe("ReposManager.remove — real git", REAL_GIT_TIMEOUT, () => {
-	let previousAllowProtocol: string | undefined;
-
-	beforeAll(() => {
-		previousAllowProtocol = process.env.GIT_ALLOW_PROTOCOL;
-		process.env.GIT_ALLOW_PROTOCOL = "file";
-	});
-
-	afterAll(() => {
-		if (previousAllowProtocol === undefined) {
-			delete process.env.GIT_ALLOW_PROTOCOL;
-		} else {
-			process.env.GIT_ALLOW_PROTOCOL = previousAllowProtocol;
-		}
-	});
-
 	function makeUpstream(): string {
 		const up = mkdtempSync(join(tmpdir(), "repos-manager-remove-upstream-"));
 		git(up, "init", "--quiet", "-b", "main");
-		git(up, "config", "commit.gpgsign", "false");
 		writeFileSync(join(up, "README.md"), "# upstream\n");
 		git(up, "add", "-A");
 		git(up, "commit", "--quiet", "-m", "initial");
@@ -2873,8 +2816,6 @@ describe("ReposManager.remove — real git", REAL_GIT_TIMEOUT, () => {
 	function makeHost(): string {
 		const host = mkdtempSync(join(tmpdir(), "repos-manager-remove-host-"));
 		git(host, "init", "--quiet", "-b", "main");
-		execFileSync("git", ["config", "protocol.file.allow", "always"], { cwd: host });
-		git(host, "config", "commit.gpgsign", "false");
 		writeFileSync(join(host, "README.md"), "# host\n");
 		git(host, "add", "-A");
 		git(host, "commit", "--quiet", "-m", "initial");
@@ -2883,7 +2824,7 @@ describe("ReposManager.remove — real git", REAL_GIT_TIMEOUT, () => {
 
 	function makeManagerLayer() {
 		const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-		return ReposManager.layer.pipe(
+		return ReposManagerUnderFixture.pipe(
 			Layer.provide(configStoreLayer),
 			Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 			Layer.provide(reposLockdownLayer),
@@ -2981,7 +2922,6 @@ describe("ReposManager.remove — real git", REAL_GIT_TIMEOUT, () => {
 				// the manifest-derived path.
 				const root = mkdtempSync(join(tmpdir(), "repos-manager-remove-divergent-"));
 				git(root, "init", "--quiet", "-b", "main");
-				git(root, "config", "commit.gpgsign", "false");
 				const name = "effect";
 				const repoDir = join(root, ".repos", name);
 				const moduleDirActual = join(root, ".git", "modules", ".repos", "legacy-name");
@@ -3055,7 +2995,7 @@ describe("ReposManager.remove — real git", REAL_GIT_TIMEOUT, () => {
 				// `remove` fails at the manifest lookup before any git call, so an
 				// empty Git stub satisfies `ReposManager.layer`'s requirement without
 				// spawning.
-				const gitStub = Layer.succeed(Git, {} as never);
+				const gitStub = Git.layerTest();
 
 				const exit = yield* Effect.exit(
 					Effect.gen(function* () {
@@ -3111,25 +3051,9 @@ describe("ReposManager.remove — real git", REAL_GIT_TIMEOUT, () => {
  *    `git add` is needed for either.
  */
 describe("git mv on a submodule (real git) — Task 11 probe", REAL_GIT_TIMEOUT, () => {
-	let previousAllowProtocol: string | undefined;
-
-	beforeAll(() => {
-		previousAllowProtocol = process.env.GIT_ALLOW_PROTOCOL;
-		process.env.GIT_ALLOW_PROTOCOL = "file";
-	});
-
-	afterAll(() => {
-		if (previousAllowProtocol === undefined) {
-			delete process.env.GIT_ALLOW_PROTOCOL;
-		} else {
-			process.env.GIT_ALLOW_PROTOCOL = previousAllowProtocol;
-		}
-	});
-
 	it("mv already updates .gitmodules' path + stages both, recomputes core.worktree, leaves the section name and config.worktree alone", () => {
 		const up = mkdtempSync(join(tmpdir(), "repos-manager-mv-probe-upstream-"));
 		git(up, "init", "--quiet", "-b", "main");
-		git(up, "config", "commit.gpgsign", "false");
 		writeFileSync(join(up, "README.md"), "# upstream\n");
 		git(up, "add", "-A");
 		git(up, "commit", "--quiet", "-m", "initial");
@@ -3137,8 +3061,6 @@ describe("git mv on a submodule (real git) — Task 11 probe", REAL_GIT_TIMEOUT,
 
 		const host = mkdtempSync(join(tmpdir(), "repos-manager-mv-probe-host-"));
 		git(host, "init", "--quiet", "-b", "main");
-		execFileSync("git", ["config", "protocol.file.allow", "always"], { cwd: host });
-		git(host, "config", "commit.gpgsign", "false");
 		writeFileSync(join(host, "README.md"), "# host\n");
 		git(host, "add", "-A");
 		git(host, "commit", "--quiet", "-m", "initial");
@@ -3192,25 +3114,9 @@ describe("git mv on a submodule (real git) — Task 11 probe", REAL_GIT_TIMEOUT,
 });
 
 describe("ReposManager.rename — real git", REAL_GIT_TIMEOUT, () => {
-	let previousAllowProtocol: string | undefined;
-
-	beforeAll(() => {
-		previousAllowProtocol = process.env.GIT_ALLOW_PROTOCOL;
-		process.env.GIT_ALLOW_PROTOCOL = "file";
-	});
-
-	afterAll(() => {
-		if (previousAllowProtocol === undefined) {
-			delete process.env.GIT_ALLOW_PROTOCOL;
-		} else {
-			process.env.GIT_ALLOW_PROTOCOL = previousAllowProtocol;
-		}
-	});
-
 	function makeUpstream(): string {
 		const up = mkdtempSync(join(tmpdir(), "repos-manager-rename-upstream-"));
 		git(up, "init", "--quiet", "-b", "main");
-		git(up, "config", "commit.gpgsign", "false");
 		writeFileSync(join(up, "README.md"), "# upstream\n");
 		git(up, "add", "-A");
 		git(up, "commit", "--quiet", "-m", "initial");
@@ -3221,8 +3127,6 @@ describe("ReposManager.rename — real git", REAL_GIT_TIMEOUT, () => {
 	function makeHost(): string {
 		const host = mkdtempSync(join(tmpdir(), "repos-manager-rename-host-"));
 		git(host, "init", "--quiet", "-b", "main");
-		execFileSync("git", ["config", "protocol.file.allow", "always"], { cwd: host });
-		git(host, "config", "commit.gpgsign", "false");
 		writeFileSync(join(host, "README.md"), "# host\n");
 		git(host, "add", "-A");
 		git(host, "commit", "--quiet", "-m", "initial");
@@ -3231,7 +3135,7 @@ describe("ReposManager.rename — real git", REAL_GIT_TIMEOUT, () => {
 
 	function makeManagerLayer() {
 		const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-		return ReposManager.layer.pipe(
+		return ReposManagerUnderFixture.pipe(
 			Layer.provide(configStoreLayer),
 			Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 			Layer.provide(reposLockdownLayer),
@@ -3545,7 +3449,6 @@ describe("ReposManager.rename — real git", REAL_GIT_TIMEOUT, () => {
 				// not git's own mv mechanics (already pinned by the probe above).
 				const root = mkdtempSync(join(tmpdir(), "repos-manager-rename-divergent-"));
 				git(root, "init", "--quiet", "-b", "main");
-				git(root, "config", "commit.gpgsign", "false");
 				const oldName = "effect";
 				const newName = "effect2";
 				const oldRepoDir = join(root, ".repos", oldName);
@@ -3649,7 +3552,6 @@ describe("ReposManager.rename — real git", REAL_GIT_TIMEOUT, () => {
 				// reported success anyway; now it fails typed instead.
 				const root = mkdtempSync(join(tmpdir(), "repos-manager-rename-race-"));
 				git(root, "init", "--quiet", "-b", "main");
-				git(root, "config", "commit.gpgsign", "false");
 				const oldName = "spec";
 				const newName = "spec2";
 				const oldRepoDir = join(root, ".repos", oldName);
@@ -3747,7 +3649,7 @@ describe("ReposManager.rename — real git", REAL_GIT_TIMEOUT, () => {
 				} as never);
 
 				const root = mkdtempSync(join(tmpdir(), "repos-manager-rename-missing-"));
-				const gitStub = Layer.succeed(Git, {} as never);
+				const gitStub = Git.layerTest();
 
 				const exit = yield* Effect.exit(
 					Effect.gen(function* () {
@@ -3789,7 +3691,7 @@ describe("ReposManager.rename — real git", REAL_GIT_TIMEOUT, () => {
 				} as never);
 
 				const root = mkdtempSync(join(tmpdir(), "repos-manager-rename-conflict-"));
-				const gitStub = Layer.succeed(Git, {} as never);
+				const gitStub = Git.layerTest();
 
 				const exit = yield* Effect.exit(
 					Effect.gen(function* () {
@@ -3826,7 +3728,7 @@ describe("ReposManager.rename — real git", REAL_GIT_TIMEOUT, () => {
 			} as never);
 
 			const root = mkdtempSync(join(tmpdir(), "repos-manager-rename-invalid-name-"));
-			const gitStub = Layer.succeed(Git, {} as never);
+			const gitStub = Git.layerTest();
 
 			const exit = yield* Effect.exit(
 				Effect.gen(function* () {
@@ -3853,25 +3755,9 @@ describe("ReposManager.rename — real git", REAL_GIT_TIMEOUT, () => {
 });
 
 describe("ReposManager.restore — real git", REAL_GIT_TIMEOUT, () => {
-	let previousAllowProtocol: string | undefined;
-
-	beforeAll(() => {
-		previousAllowProtocol = process.env.GIT_ALLOW_PROTOCOL;
-		process.env.GIT_ALLOW_PROTOCOL = "file";
-	});
-
-	afterAll(() => {
-		if (previousAllowProtocol === undefined) {
-			delete process.env.GIT_ALLOW_PROTOCOL;
-		} else {
-			process.env.GIT_ALLOW_PROTOCOL = previousAllowProtocol;
-		}
-	});
-
 	function makeUpstream(): string {
 		const up = mkdtempSync(join(tmpdir(), "repos-manager-restore-upstream-"));
 		git(up, "init", "--quiet", "-b", "main");
-		git(up, "config", "commit.gpgsign", "false");
 		mkdirSync(join(up, "src"), { recursive: true });
 		mkdirSync(join(up, "docs"), { recursive: true });
 		writeFileSync(join(up, "src", "keep.ts"), "export const keep = true;\n");
@@ -3885,8 +3771,6 @@ describe("ReposManager.restore — real git", REAL_GIT_TIMEOUT, () => {
 	function makeHost(): string {
 		const host = mkdtempSync(join(tmpdir(), "repos-manager-restore-host-"));
 		git(host, "init", "--quiet", "-b", "main");
-		execFileSync("git", ["config", "protocol.file.allow", "always"], { cwd: host });
-		git(host, "config", "commit.gpgsign", "false");
 		writeFileSync(join(host, "README.md"), "# host\n");
 		git(host, "add", "-A");
 		git(host, "commit", "--quiet", "-m", "initial");
@@ -3895,7 +3779,7 @@ describe("ReposManager.restore — real git", REAL_GIT_TIMEOUT, () => {
 
 	function makeManagerLayer() {
 		const configStoreLayer = ReposConfigStore.layer.pipe(Layer.provide(NodeServices.layer));
-		return ReposManager.layer.pipe(
+		return ReposManagerUnderFixture.pipe(
 			Layer.provide(configStoreLayer),
 			Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 			Layer.provide(reposLockdownLayer),
@@ -4171,7 +4055,7 @@ describe("ReposManager.restore — real git", REAL_GIT_TIMEOUT, () => {
 				} as never);
 
 				const root = mkdtempSync(join(tmpdir(), "repos-manager-restore-missing-"));
-				const gitStub = Layer.succeed(Git, {} as never);
+				const gitStub = Git.layerTest();
 
 				const exit = yield* Effect.exit(
 					Effect.gen(function* () {
@@ -4207,7 +4091,7 @@ describe("ReposManager.restore — real git", REAL_GIT_TIMEOUT, () => {
 				} as never);
 
 				const root = mkdtempSync(join(tmpdir(), "repos-manager-restore-proto-"));
-				const gitStub = Layer.succeed(Git, {} as never);
+				const gitStub = Git.layerTest();
 
 				const exit = yield* Effect.exit(
 					Effect.gen(function* () {
@@ -4237,7 +4121,6 @@ describe("ReposManager.deregister — real git", REAL_GIT_TIMEOUT, () => {
 	function makeHost(): string {
 		const host = mkdtempSync(join(tmpdir(), "repos-manager-deregister-"));
 		git(host, "init", "--quiet", "-b", "main");
-		git(host, "config", "commit.gpgsign", "false");
 		writeFileSync(join(host, "README.md"), "# host\n");
 		git(host, "add", "-A");
 		git(host, "commit", "--quiet", "-m", "initial");
@@ -4250,7 +4133,7 @@ describe("ReposManager.deregister — real git", REAL_GIT_TIMEOUT, () => {
 			read: () => readManifest,
 			write: () => Effect.succeed(undefined),
 		} as never);
-		return ReposManager.layer.pipe(
+		return ReposManagerUnderFixture.pipe(
 			Layer.provide(configStore),
 			Layer.provide(Git.layer.pipe(Layer.provide(NodeServices.layer))),
 			Layer.provide(reposLockdownLayer),
@@ -4518,26 +4401,30 @@ describe("ReposManager.deregister — real git", REAL_GIT_TIMEOUT, () => {
 			// the removal's GitSubmoduleError.
 			const globalConfig = join(mkdtempSync(join(tmpdir(), "repos-deregister-global-")), "gitconfig");
 			writeFileSync(globalConfig, '[submodule ".repos/ghost"]\n\turl = https://example.com/ghost.git\n');
-			const savedGlobal = process.env.GIT_CONFIG_GLOBAL;
-			process.env.GIT_CONFIG_GLOBAL = globalConfig;
+			// Scoped to these two effects through run options, which land over
+			// the fixture's own `GIT_CONFIG_GLOBAL=/dev/null`; `process.env` is
+			// never touched.
+			const withGlobalConfig = Git.withRunOptions({ env: { GIT_CONFIG_GLOBAL: globalConfig } });
 
-			const error = yield* Effect.gen(function* () {
-				const managerLayer = makeManagerLayer(Effect.succeed({ repos: {} } as ReposManifestFile));
-				return yield* Effect.gen(function* () {
-					const manager = yield* ReposManager;
-					return yield* manager.deregister(host, ".repos/ghost");
-				}).pipe(Effect.provide(managerLayer), Effect.flip) as Effect.Effect<ReposConfigError | GitSubmoduleError>;
+			// The control: a MERGED read under the same options does see the
+			// ghost section, so the refusal below is the local-scope pin at
+			// work and not a global config that never loaded.
+			const merged = yield* Effect.gen(function* () {
+				const service = yield* Git;
+				return yield* service.configList(host);
 			}).pipe(
-				Effect.ensuring(
-					Effect.sync(() => {
-						if (savedGlobal === undefined) {
-							delete process.env.GIT_CONFIG_GLOBAL;
-						} else {
-							process.env.GIT_CONFIG_GLOBAL = savedGlobal;
-						}
-					}),
-				),
+				withGlobalConfig,
+				Effect.provide(Layer.mergeAll(Git.layer, GitFixture.layer).pipe(Layer.provide(NodeServices.layer))),
 			);
+			expect(merged.map((entry) => entry.key)).toContain("submodule..repos/ghost.url");
+
+			const managerLayer = makeManagerLayer(Effect.succeed({ repos: {} } as ReposManifestFile));
+			const error = yield* Effect.gen(function* () {
+				const manager = yield* ReposManager;
+				return yield* manager.deregister(host, ".repos/ghost");
+			}).pipe(withGlobalConfig, Effect.provide(managerLayer), Effect.flip) as Effect.Effect<
+				ReposConfigError | GitSubmoduleError
+			>;
 
 			expect(error).toMatchObject({ _tag: "ReposConfigError", kind: "invalid" });
 			expect(String(error.message)).toContain("nothing to deregister");

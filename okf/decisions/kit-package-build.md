@@ -7,7 +7,7 @@ tags: [build, architecture, deps]
 x-okfit-supersedes: per-package-prepare-builds.md
 generated:
   by: okfit/claude-code
-  at: 2026-11-10T17:22:40Z
+  at: 2026-12-01T07:45:44Z
 sources:
   - id: root-manifest
     resource: ../../package.json
@@ -25,7 +25,7 @@ sources:
     resource: https://github.com/spencerbeggs/effected/blob/main/plugin/skills/effected-renovate/references/ledger/0038-adopt-runtime-subdir-override.md
 x-okfit-integrity:
   generated:
-    body: 641a601cce133896
+    body: d0eccd05c2c89fb7
   verified:
     by: human:spencer
     at: 2026-11-25T19:23:10Z
@@ -50,10 +50,10 @@ The repository used to carry its own build toolchain: `@savvy-web/bundler` (tsdo
 - Every package's `build` script is `effected package build`. Per-package settings live in `effected.toml` under `[package.build]`, `[package.build.meta]`, `[package.build.meta.tsdoc]` and `[package.bundle]`. The build writes `dist/prod/<group>/pkg` (group `npm`), `dist/prod/targets.json` and `dist/prod/issues.json`. tsconfigs extend `@effected/plugin/tsconfig/ecma.json`, and env declarations reference `@effected/plugin/env`.
 - Turborepo runs one `build` task, which depends on `types:check`; `types:check` depends on `^types:check`. Root `pnpm build` is `turbo run build`.[^turbo-config]
 - Nothing builds on install. No package carries `prepare`, `build:dev`, `build:prod`, `publishConfig.directory` or `publishConfig.linkDirectory`, and no `dist/dev` tree exists. A workspace link resolves through the package's `exports` to its `src/` TypeScript.
-- pnpm scripts load that TypeScript through `nodeOptions: --import=tsx` in `pnpm-workspace.yaml`, with `tsx` a root devDependency from `catalog:effected:build`.[^workspace-config] The `savvy` and `savvy-mcp` bins register tsx themselves when they run as `.ts` (guarded by `import.meta.url.endsWith(".ts")`), so a git hook, the plugin's MCP launcher or a bare shell runs them from source without nodeOptions; a built `.js` bin never takes that branch.[^silk-bin]
-- The vitest global setup builds only `@savvy-web/silk...` and `@savvy-web/pnpm-plugin-silk` — the packages whose built artifacts the carrier-bin, cli/mcp bin, packed-install and pnpmfile-contract suites execute.[^vitest-setup]
+- pnpm scripts load that TypeScript through `nodeOptions: --import=tsx` in `pnpm-workspace.yaml`, with `tsx` a root devDependency from `catalog:effected`.[^workspace-config] The `savvy` and `savvy-mcp` bins register tsx themselves when they run as `.ts` (guarded by `import.meta.url.endsWith(".ts")`), so a git hook, the plugin's MCP launcher or a bare shell runs them from source without nodeOptions; a built `.js` bin never takes that branch.[^silk-bin]
+- The vitest global setup builds only `@savvy-web/silk...` — the packages whose built artifacts the carrier-bin, cli/mcp bin and packed-install suites execute.[^vitest-setup]
 - `@savvy-web/bundler`, `@savvy-web/tsdown-plugins`, `@savvy-web/rspress-builder` and `@savvy-web/github-action-builder` are deleted from the repository with no final release; their published versions stay on the registry and consumers migrate to `@effected/plugin`. rspress-builder's `runtime: true` maps to a `[[package.build.overrides]]` block with `outSubdir = "runtime"`.[^kit-ledger-runtime-subdir]
-- Silk's own `build` catalog is trimmed to the member the kit does not supply (`@types/bun`); `@tsdown/css` is catalogued nowhere, so a consumer that needs it pins it directly; the rest of the build chain comes from `catalog:effected:build`, supplied by `@effected/pnpm-plugin-effected` (see [silk-catalogs](../interfaces/silk-catalogs.md)).
+- Silk serves no `build` catalog: `@types/bun` and `@tsdown/css` are catalogued nowhere, so a consumer that needs one pins it directly; the rest of the build chain comes from `catalog:effected` (peers from `catalog:effected:peers`), supplied by `@effected/pnpm-plugin-effected`, whose separate `effected:build` catalogs were folded into those at 0.28.0 (see [silk-catalogs](../interfaces/silk-catalogs.md)).
 
 ## Alternatives rejected
 
@@ -71,7 +71,7 @@ The repository used to carry its own build toolchain: `@savvy-web/bundler` (tsdo
 [^root-manifest]: `../../package.json` — root `prepare: husky`, `build: turbo run build`, and the `@savvy-web/changelog`, `@savvy-web/silk` and `tsx` devDependencies
 [^turbo-config]: `../../turbo.json` — the single `build` task and `types:check` on `^types:check`
 [^workspace-config]: `../../pnpm-workspace.yaml` — `nodeOptions: --import=tsx`
-[^vitest-setup]: `../../vitest.setup.ts` — `turbo run build --filter '@savvy-web/silk...' --filter @savvy-web/pnpm-plugin-silk`
+[^vitest-setup]: `../../vitest.setup.ts` — `turbo run build --filter '@savvy-web/silk...'`
 [^silk-bin]: `../../packages/silk/src/bin/savvy.ts` — the guarded tsx self-registration, mirrored in `savvy-mcp.ts` and the cli and mcp `src/bin.ts`
 [^kit-ledger-package-build]: <https://github.com/spencerbeggs/effected/blob/main/plugin/skills/effected-renovate/references/ledger/0001-effected-package-build.md>
 [^kit-ledger-runtime-subdir]: <https://github.com/spencerbeggs/effected/blob/main/plugin/skills/effected-renovate/references/ledger/0038-adopt-runtime-subdir-override.md>

@@ -34,11 +34,11 @@
 		"@effect/vitest": "catalog:effected",
 		"@effected/templates": "catalog:effected",
 		"@effected/workspaces": "catalog:effected",
-		"@types/node": "catalog:effected:build",
+		"@types/node": "catalog:effected",
 		"effect": "catalog:effected",
 		"fast-check": "^4.11.0",
-		"typescript": "catalog:effected:build",
-		"vitest": "^5.1.0"
+		"typescript": "catalog:effected",
+		"vitest": "catalog:vitest"
 	},
 	"peerDependencies": {
 		"@effected/templates": "catalog:effected:peers",

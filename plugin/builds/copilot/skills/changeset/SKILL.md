@@ -1,12 +1,12 @@
 ---
 name: changeset
-description: |
-  The one changeset command. /silk:changeset --create|--squash|--list| --preview|--check. Create/reconcile or squash changesets (via the changeset-manager agent), validate them, preview the CHANGELOG, or list what's pending. A bare or vague invocation defaults to create/reconcile. Also use when: "I need a changeset", "draft/add a changeset", "reconcile changesets", "do I need a changeset for this branch", "squash/combine/merge changesets", "validate/check/lint changesets", "are my changesets valid", "preview the changelog", "what will the release notes look like", "list changesets", "what's pending for release", "version bump"
+description: "Use when a branch needs a changeset or the pending ones need work: create or reconcile changesets with the diff, squash them, validate them, preview the CHANGELOG or list what is pending for release."
 argument-hint: --create | --squash | --list | --preview | --check [mode flags]
 allowed-tools:
   - agent
   - savvy-mcp/changeset_validate
   - savvy-mcp/changeset_preview
+  - savvy-mcp/changeset_inspect
   - execute
 ---
 
@@ -26,7 +26,7 @@ Parse the leading flag off `$ARGUMENTS` and dispatch per the table below. Everyt
 | `--preview` | Call the `savvy-mcp-changeset_preview` MCP tool directly. |
 | `--list` | Run `bash "<skill base directory>/scripts/list.sh"` and summarize its output. |
 
-No flag recognized (bare invocation, or an auto-triggered call whose phrasing doesn't map cleanly) → **default to create/reconcile** (see below). Only print the flag menu if the request is explicitly asking for something else that can't be inferred from the phrase table.
+With no leading flag, choose the mode from the [phrase table](#no-recognized-flag) at the end. The default is create.
 
 ## --create: create / reconcile
 
@@ -38,14 +38,7 @@ Use the `task` tool with `subagent_type: silk:changeset-manager` and a prompt th
 2. **Arguments received from the user**: the remainder of `$ARGUMENTS` after `--create`
 3. **Reminder**: apply the exclusion rules (AI context documents, internal design docs, trivial doc tweaks alongside code, behavior-neutral config) and the depth guidance from the agent's system prompt. The goal is release documentation, not a changelog of the diff.
 
-Argument semantics:
-
-| Flag | Effect |
-| --- | --- |
-| `--require` | Assert that a changeset must exist for this branch even if the agent's judgment is "no changeset needed." Creates a conservative-bump entry for the most-affected package. |
-| `--package <name>` | Restrict the action set to the named package(s). Repeatable; also accepts comma-separated. |
-| `--bump patch\|minor\|major` | Override the agent's auto-classification. |
-| `--dry-run` | Print the plan as a table; write nothing. |
+The agent knows the flags (`--require`, `--package <name>`, `--bump patch|minor|major`, `--dry-run`). Do not interpret them yourself.
 
 If no mode flags remain, the agent runs with full discretion: it discovers what exists, diffs against the base branch, classifies the work, and acts on its own judgment. It will ask only when ambiguity affects the public release surface.
 
@@ -61,14 +54,7 @@ Use the `task` tool with `subagent_type: silk:changeset-manager` and a prompt th
 2. **Arguments received from the user**: the remainder of `$ARGUMENTS` after `--squash`
 3. **Explicit rule**: if the requested scope (`branch` or `all`) finds nothing to squash, the agent must report that and stop. It must **not** silently widen the scope.
 
-Argument semantics:
-
-| Positional / flag | Effect |
-| --- | --- |
-| `branch` (default if omitted) | Squash only changesets that were added in this branch — files present in `.changeset/` on HEAD but not at the merge-base with the default branch. |
-| `all` | Squash every pending changeset in `.changeset/`, including those that predate this branch. |
-| `--package <name>` | Restrict squashing to groups whose mapping includes the named package. Repeatable. |
-| `--dry-run` | Print the plan (sources → target → frontmatter) as a table; do not write or delete. |
+The agent knows the arguments (`branch`, the default, or `all`; `--package <name>`; `--dry-run`). Do not interpret them yourself.
 
 Two changesets can squash only if their package-to-bump-type mappings are identical. The agent groups by that mapping, then merges content section-by-section.
 
@@ -125,18 +111,29 @@ Present a human-readable summary:
 
 Empty / missing cases: an empty `changesets` array means "No pending changesets," a `{"note":"no .changeset/ directory"}` payload means report that, and a non-zero exit with "CLI is not installed" means report that and suggest installing `@changesets/cli`. Concise output: one row per changeset and per release, file paths relative to the project root, count first, then rows, then squash hints.
 
-## Default: no recognized flag
+## No recognized flag
 
-If `$ARGUMENTS` has no leading `--create`/`--squash`/`--check`/`--preview`/`--list` flag — including a bare `/silk:changeset` — default to **create/reconcile**: dispatch the `changeset-manager` agent in create mode exactly as described under `--create`, treating the entirety of `$ARGUMENTS` (if any) as create-mode arguments.
+With no leading `--create`, `--squash`, `--check`, `--preview` or `--list`, including a bare `/silk:changeset`, choose the mode from this table. Treat all of `$ARGUMENTS` as that mode's arguments. Print the flag menu only when the request fits no row and cannot be read as create.
 
-Only fall back to printing the flag menu (`--create | --squash | --list | --preview | --check`) when the request is explicitly asking for a different kind of action that genuinely cannot be inferred — for example an ambiguous "do something with changesets" with no other signal. Prefer inferring from the phrase table below over asking.
-
-## Phrase → mode table (for auto-triggered / vague invocations)
-
-| User said something like… | Mode |
+| The user said something like | Mode |
 | --- | --- |
-| "preview the changelog", "what will the release notes look like", "show me what the CHANGELOG would say" | `--preview` |
-| "validate changesets", "are these valid", "check changeset format", "any CSH violations" | `--check` |
-| "what's pending", "list changesets", "what's queued for release", "show me the changesets" | `--list` |
-| "squash/combine/merge/consolidate changesets", "fold these together", "too many changesets" | `--squash` |
-| "I need a changeset", "draft/add a changeset", "reconcile with the diff", "do I need a changeset for this branch", everything else | `--create` (default) |
+| "preview the changelog", "what will the release notes look like" | `--preview` |
+| "validate changesets", "are these valid", "any CSH violations" | `--check` |
+| "what's pending", "list changesets", "what's queued for release" | `--list` |
+| "squash, combine or merge changesets", "too many changesets" | `--squash` |
+| "I need a changeset", "reconcile with the diff", "delete the stale changeset", "regenerate the dependency changesets", everything else | `--create`, the default |
+| "which package owns this file", "what is this package's release surface" | No mode: call `savvy-mcp-changeset_inspect` yourself, as [inspecting the config and the branch diff](references/inspect.md) says |
+
+## Reference pages
+
+The `changeset-manager` agent works from these. Read one yourself only for the condition in its row.
+
+| Page | Read it when |
+| --- | --- |
+| [Inspecting the config and the branch diff](references/inspect.md) | You need the owner of a path, the resolved config, or a field of the `changeset_inspect` result |
+| [Dependency changesets](references/dependencies.md) | The user asks what a dependency changeset is, or what `changeset_deps_regen` and `changeset_deps_detect` do |
+| [Updating a changeset](references/update.md) | You edit one existing changeset by hand, without the agent |
+| [Deleting a changeset](references/delete.md) | You remove a changeset by hand, without the agent |
+| [Merging changesets](references/merge.md) | You combine two changesets by hand, without the agent |
+
+The format of a changeset file is the `changeset-style` skill. The fields of `.changeset/config.json` are the `changeset-config` skill.

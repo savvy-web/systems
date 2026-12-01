@@ -1,15 +1,9 @@
 ---
 name: turbo
-description: >
-  Use when configuring Turborepo tasks, debugging cache misses, controlling which
-  packages a command runs against (--affected / --filter), reasoning about turbo.json
-  dependsOn / outputs / inputs, or understanding the Silk monorepo build chain. Covers
-  decision trees, anti-patterns with rationale, and the turbo_inspect MCP tool for cache
-  diagnosis.
-when_to_use: >
-  "why is my turbo cache missing?", "configure a turbo task", "set up dependsOn",
-  "run only changed packages", "turbo.json", "what's the task graph?", "speed up the
-  monorepo build", "turbo cache isn't working"
+description: >-
+  Use when configuring Turborepo tasks, debugging a cache miss, choosing
+  --affected or --filter, or reasoning about turbo.json dependsOn, inputs and
+  outputs.
 ---
 
 # Turborepo in the Silk monorepo
@@ -83,7 +77,7 @@ the tool does not surface.
 4. Use a "transit task" (an empty task that only fans out `dependsOn`) to express
    ordering without forcing serialization — see anti-patterns below.
 
-## Anti-patterns (rationale; deep dives in references/ and the corpus)
+## Anti-patterns (rationale; deep dives in references/)
 
 - **`build` where you meant `^build`** — bare `build` in `dependsOn` means "this
   package's own build," not upstream packages'. A consumer that lists `build` instead
@@ -110,12 +104,14 @@ the tool does not surface.
 
 ## Silk conventions
 
-- pnpm 12.x workspace; Silk's catalogs are purpose-scoped — only `docs` and `lint`, each
-  with a `<name>:peers` companion for peer ranges (`build`, `silk` and `test` are gone).
-  `effect`, `@effect/*` and `@effected/*` come from `catalog:effected`, and the build
-  toolchain (`tsdown`, `typescript`, `tsx`, …) from `catalog:effected:build` (peers:
-  `catalog:effected:build:peers`), both supplied by `@effected/pnpm-plugin-effected`.
-  Vitest is a literal range matching `@vitest-agent/plugin`'s peers (`^5.1.0`).
+- **Catalogs.** `@savvy-web/pnpm-plugin-silk` serves `catalog:lint` and the family
+  catalog `catalog:silk`, each with a `:peers` companion. `effect`, `@effect/*`,
+  `@effected/*` and the build toolchain (`tsdown`, `typescript`, `tsx`, …) come from
+  `catalog:effected` (peers: `catalog:effected:peers`), supplied by
+  `@effected/pnpm-plugin-effected`. Vitest and Vite come from `catalog:vitest` (peers:
+  `catalog:vitest:peers`), supplied by `@vitest-agent/pnpm-plugin-vitest-agent`.
+  A catalog change moves the lockfile, so it changes every task's external-dependency
+  hash.
 - **Nothing builds on install.** A `workspace:` dependency links to the package directory
   and resolves through its `exports` straight to `src/*.ts`, so no package carries a
   `prepare`, `build:dev` or `dist/dev` link. The root `prepare` stays `husky` and nothing

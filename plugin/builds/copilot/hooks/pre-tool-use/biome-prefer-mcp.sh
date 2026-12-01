@@ -1,38 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# PreToolUse (matcher: Bash) — when the agent runs Biome via Bash, directly or
-# through a package.json script, nudge it toward mcp__plugin_silk_savvy-mcp__biome_check.
-# "Directly" means biome sits in COMMAND POSITION (see the matcher below) --
-# not merely mentioned as an argument or inside a quoted string elsewhere in
-# the command (savvy-web/systems#248).
-# NEVER blocks: emits additionalContext only (no permissionDecision), so the
-# command always proceeds and the escape hatch is preserved. Nudges at most once
-# per session.
+# PreToolUse (matcher: Bash) — when the main agent starts a package script
+# whose body runs Biome (`pnpm lint`, `npm run lint:fix`), remind it once per
+# session that mcp__plugin_silk_savvy-mcp__biome_check returns typed
+# diagnostics. NEVER blocks: it sends context only, so the script runs.
+#
+# It says NOTHING about a direct Biome invocation (the bare binary, a
+# path-prefixed one, `pnpm exec`, `npx`, a script literally named `biome`).
+# biome-direct-deny.sh denies every one of those on the same call. This hook
+# used to nudge on them too, with a list of cases where "the Bash biome
+# command" was fine, so the model got a deny and a permission for one command.
+# One hook owns each command now: the deny owns direct invocations, this one
+# owns package scripts. __test__/pre-tool-use-biome-prefer-mcp.bats pins that
+# no command gets both.
+#
+# On Copilot the context is not honoured on PreToolUse (hook-output-ignored),
+# so this hook does nothing there.
 
 # shellcheck source=../lib/pluginfinity/hook.sh
 . "$(dirname "$0")/../lib/pluginfinity/hook.sh"
 # shellcheck source=../lib/silk/hook-env.sh
 . "$(dirname "$0")/../lib/silk/hook-env.sh"
-# shellcheck source=../lib/silk/split-segments.sh
-. "$(dirname "$0")/../lib/silk/split-segments.sh"
 
 hook_require_input
 
-# Subagent guard — placed before any biome-detection work so subagent calls
-# short-circuit cheaply. `agent_id` is present in the envelope only when this
-# hook fires inside a dispatched subagent call (see
-# https://code.claude.com/docs/en/hooks — "How agent hooks work"). Subagents
-# run with an explicit, curated `tools:` allowlist, so a session-level
-# "prefer mcp__plugin_silk_savvy-mcp__biome_check" reminder is either
-# redundant (the subagent already lists the tool — turborepo does) or a
-# dead end (it doesn't have it — changeset-manager doesn't — gets
-# "No such tool available", falls back to Bash biome, and this very hook
-# fires again — a loop with no way out). The hook cannot tell which case it
-# is in, so it suppresses for every subagent call; the main-session nudge
-# (no `agent_id`, the tool is genuinely available) is unaffected. This check
-# runs before the once-per-session marker is touched, so a subagent's Bash
-# biome call does not consume the main thread's one-time nudge.
+# Subagent guard, before any detection work. `agent_id` is in the envelope
+# only inside a dispatched subagent. A subagent runs with its own `tools`
+# list, so a reminder about biome_check is either redundant (it has the tool)
+# or a dead end (it does not, and gets "No such tool available"). The hook
+# cannot tell which, so it stays silent for every subagent. This runs before
+# the once-per-session marker is touched, so a subagent's call does not use up
+# the main thread's reminder (savvy-web/systems#247).
 AGENT_ID=$(hook_input agent_id)
 if [ -n "$AGENT_ID" ]; then
 	hook_noop
@@ -42,100 +41,35 @@ fi
 COMMAND=$(hook_input tool_input.command)
 [ -z "$COMMAND" ] && { hook_noop; exit 0; }
 
+# A package-manager or turbo script whose package.json body mentions biome.
+# Best-effort: only the project's root package.json is read, so a
+# workspace-scoped call (`pnpm --filter <pkg> lint`, `pnpm -C <dir> run lint`)
+# whose script lives in a sub-package may be missed. That is acceptable for a
+# reminder.
+#
+# A script literally NAMED biome is skipped: `pnpm biome` and `npm run biome`
+# reduce to the binary name, and biome-direct-deny.sh denies them.
 is_biome=0
-
-# 1. Direct invocation: biome sits in COMMAND POSITION in at least one
-#    control-operator-delimited segment of $COMMAND -- the first token of the
-#    whole command, or of a sub-command following `;`, `|`, `&`/`&&`, `(`, or
-#    a newline, optionally after peeling off a leading `env`/inline
-#    `VAR=value` assignment and/or a runner keyword (`exec`, `npx`, `bunx`,
-#    or `pnpm`/`npm`/`yarn`/`bun` optionally followed by `run`), and
-#    optionally path-prefixed (`/abs/path/biome`, `./node_modules/.bin/biome`).
-#
-#    This deliberately does NOT match "biome" appearing later in a command --
-#    as a bare argument (`grep biome file`) or inside a quoted string (a `gh
-#    issue create --body "... biome ..."`, savvy-web/systems#248's repro).
-#    Segmentation tracks single/double-quote state so a control-operator
-#    character INSIDE a quoted argument is not mistaken for a sub-command
-#    boundary. Not a full shell parser: no backslash-escape awareness, and
-#    `$(...)`/backtick substitutions are not descended into -- acceptable for
-#    a best-effort nudge (worst case: a substitution invoking biome is
-#    missed, a false negative, never a false positive).
-
-# Segmenting (quote-aware, control-operator boundaries) and prefix-peeling
-# (env / VAR=value / sudo|command|time / runner keywords, including the
-# bun x / pnpm dlx / yarn dlx aliases) are shared with biome-direct-deny.sh --
-# see hooks/lib/silk/split-segments.sh (savvy-web/systems#380 fix round 1) for the
-# full rationale, including the RS="\001" awk sentinel and the #250
-# performance note. hook_peel_segment_prefix reduces a segment all the way
-# down to the invoked binary name.
-
-# True (exit 0) when "$1", a single segment, invokes biome in command
-# position.
-_biome_segment_invokes_biome() {
-	local seg="$1"
-	seg="$(hook_peel_segment_prefix "$seg")"
-	[ -z "$seg" ] && return 1
-
-	[[ "$seg" =~ ^([^[:space:]]*/)?biome([[:space:]]|$) ]]
-}
-
-# Cheap early short-circuit (savvy-web/systems#250 CodeRabbit finding): any
-# actual direct invocation -- plain, path-prefixed, or peeled through env/
-# VAR=/runner-keyword -- necessarily contains the literal substring "biome"
-# somewhere in $COMMAND. So a single substring test lets the overwhelmingly
-# common case (a Bash command that never mentions biome at all, including
-# large heredocs) skip the quote-aware splitter entirely in O(n) with no
-# array/loop overhead. This only guards the DIRECT-match branch below --
-# it must NOT skip the INDIRECT package-script branch (which matches on a
-# package-manager/turbo RUNNER command, not on the literal word "biome"
-# appearing in $COMMAND) or the subagent agent_id guard (which already ran
-# and returned above, before any of this).
-#
-# Fail open if awk isn't installed (mirrors the jq guard above): the direct-
-# match branch is skipped, but the indirect package-script branch below still
-# runs, so a package.json script that shells out to biome is still caught.
-if [[ "$COMMAND" == *biome* ]] && command -v awk >/dev/null 2>&1; then
-	HOOK_CMD_SEGMENTS=()
-	hook_split_segments "$COMMAND"
-	for _segment in "${HOOK_CMD_SEGMENTS[@]}"; do
-		if _biome_segment_invokes_biome "$_segment"; then
+script=$(echo "$COMMAND" \
+	| grep -Eo '(pnpm|npm|yarn|bun|turbo)[[:space:]]+(run[[:space:]]+)?[A-Za-z0-9:_-]+' 2>/dev/null \
+	| head -n1 | awk '{ print $NF }' || true)
+if [ -n "${script:-}" ] && [ "$script" != "biome" ]; then
+	root=$(hook_project_dir)
+	if [ -f "$root/package.json" ]; then
+		body=$(jq -r --arg s "$script" '.scripts[$s] // empty' "$root/package.json" 2>/dev/null || true)
+		if echo "${body:-}" | grep -q 'biome'; then
 			is_biome=1
-			break
-		fi
-	done
-elif [[ "$COMMAND" == *biome* ]]; then
-	hook_log "awk not found; skipping direct-match detection"
-fi
-
-# 2. Indirect: a package-manager/turbo script whose package.json body mentions biome.
-#    Best-effort: only the nearest root package.json is consulted, so workspace-
-#    scoped invocations (`pnpm --filter <pkg> lint`, `pnpm -C <dir> run lint`)
-#    whose script lives in a sub-package may be missed. Acceptable for a nudge.
-if [ "$is_biome" -eq 0 ]; then
-	script=$(echo "$COMMAND" \
-		| grep -Eo '(pnpm|npm|yarn|bun|turbo)[[:space:]]+(run[[:space:]]+)?[A-Za-z0-9:_-]+' 2>/dev/null \
-		| head -n1 | awk '{ print $NF }' || true)
-	if [ -n "${script:-}" ]; then
-		root=$(hook_project_dir)
-		if [ -f "$root/package.json" ]; then
-			body=$(jq -r --arg s "$script" '.scripts[$s] // empty' "$root/package.json" 2>/dev/null || true)
-			if echo "${body:-}" | grep -q 'biome'; then
-				is_biome=1
-			fi
 		fi
 	fi
 fi
 
 [ "$is_biome" -eq 0 ] && { hook_noop; exit 0; }
 
-# Nag avoidance: nudge once per session (keyed on the envelope session_id).
-# Fall back to a fixed key when session_id is absent so the once-per invariant
-# still holds rather than nudging on every Biome invocation.
+# Once per session, keyed on the envelope session_id. With no session_id a
+# fixed key keeps the once-only rule.
 SESSION_ID=$(hook_input session_id)
-# Sanitize: session_id is untrusted envelope input. A value containing a path
-# separator or `..` could escape ~/.claude/session-env/; fall back to the fixed
-# key in that case so the marker write stays inside the intended directory.
+# session_id is untrusted envelope input. A value holding a path separator or
+# `..` could leave ~/.claude/session-env/, so it falls back to the fixed key.
 case "$SESSION_ID" in
 	*/* | *..*) SESSION_ID="" ;;
 esac
@@ -146,18 +80,18 @@ if [ -f "$marker" ]; then
 	exit 0
 fi
 mkdir -p "$marker_dir" 2>/dev/null || true
-: > "$marker" 2>/dev/null || true
+# An exclusive create. The Claude Code build registers this script under one
+# `if` entry per package manager (pluginfinity.config.ts), so a command naming
+# two of them starts it twice at once; only the run that makes the marker
+# speaks. A marker that cannot be written at all still lets the reminder out.
+if ! (set -C; : > "$marker") 2>/dev/null && [ -f "$marker" ]; then
+	hook_noop
+	exit 0
+fi
 
-NUDGE='<important>
-You are about to run Biome via Bash. The preferred path is the mcp__plugin_silk_savvy-mcp__biome_check MCP tool: it returns typed, structured diagnostics and can apply safe or unsafe fixes via the write/unsafe flags.
+REMINDER='<reminder>
+You ran a lint script through Bash. It works, and you may continue. For the next fix pass, prefer the mcp__plugin_silk_savvy-mcp__biome_check tool: it returns typed diagnostics, and write: true applies the safe fixes.
+</reminder>'
 
-Use the Bash biome command only when:
-  - You already tried biome_check and it errored or is unavailable
-  - You need a Biome flag that biome_check does not expose
-  - You are inside a turbo/pnpm script that resolves its own biome binary
-
-This nudge fires once per session and never blocks.
-</important>'
-
-hook_context "$NUDGE"
+hook_context "$REMINDER"
 exit 0

@@ -45,6 +45,7 @@
 
 import type { GitCommandError, GitShape, NameStatusEntry, NotARepositoryError, UnknownRefError } from "@effected/git";
 import { Git } from "@effected/git";
+import type { FileSystem, Path } from "effect";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import type { ConfigurationError } from "../errors.js";
@@ -144,21 +145,25 @@ export class BranchAnalyzer extends Context.Service<BranchAnalyzer, BranchAnalyz
 	 * Production layer for {@link BranchAnalyzer}.
 	 *
 	 * Requires {@link ConfigInspector} (which in turn requires
-	 * `ChangesetConfigReader` and `WorkspaceDiscovery`) and a
-	 * `ChildProcessSpawner` (satisfied by `NodeServices.layer`) for the
-	 * internally-composed `@effected/git` layer.
+	 * `ChangesetConfigReader` and `WorkspaceDiscovery`) and the
+	 * `ChildProcessSpawner`, `FileSystem` and `Path` the internally-composed
+	 * `@effected/git` layer resolves when it is built (all three satisfied by
+	 * `NodeServices.layer`).
 	 *
 	 * @public
 	 */
-	static readonly layer: Layer.Layer<BranchAnalyzer, never, ConfigInspector | ChildProcessSpawner.ChildProcessSpawner> =
-		Layer.effect(
-			this,
-			Effect.gen(function* () {
-				const inspector = yield* ConfigInspector;
-				const git = yield* Git;
-				return makeShape(inspector, git);
-			}),
-		).pipe(Layer.provide(Git.layer));
+	static readonly layer: Layer.Layer<
+		BranchAnalyzer,
+		never,
+		ConfigInspector | ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path
+	> = Layer.effect(
+		this,
+		Effect.gen(function* () {
+			const inspector = yield* ConfigInspector;
+			const git = yield* Git;
+			return makeShape(inspector, git);
+		}),
+	).pipe(Layer.provide(Git.layer));
 }
 
 /* ----------------------------------------------------------------- *

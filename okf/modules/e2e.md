@@ -8,7 +8,7 @@ resource: ../../e2e
 tags: [testing]
 generated:
   by: okfit/claude-code
-  at: 2026-11-09T19:56:29Z
+  at: 2026-12-01T07:45:44Z
 sources:
   - id: e2e-silk
     resource: ../../e2e/silk/__test__/e2e
@@ -20,13 +20,11 @@ sources:
     resource: ../../packages/silk/__test__/e2e/bins.e2e.test.ts
   - id: vitest-setup
     resource: ../../vitest.setup.ts
-  - id: pnpmfile-contract
-    resource: ../../packages/pnpm-plugin-silk/__test__/e2e/pnpmfile-contract.e2e.test.ts
   - id: regen-catalog
     resource: ../../packages/cli/__test__/e2e/regen-catalog.e2e.test.ts
 x-okfit-integrity:
   generated:
-    body: 60ddc8573b5e6ee9
+    body: 6e16e676ace2e585
 ---
 
 # e2e
@@ -51,9 +49,10 @@ unit test in silk (see [`interfaces/layers-json.md`](../interfaces/layers-json.m
   [`conventions/e2e-isolation.md`](../conventions/e2e-isolation.md).
 - **Only the artifacts these suites execute are built before a test run.**
   Workspace links resolve to source, so the root vitest global setup runs
-  `turbo run build --filter '@savvy-web/silk...' --filter
-  @savvy-web/pnpm-plugin-silk` — silk's closure plus pnpm-plugin-silk,
-  which together cover every suite below.[^vitest-setup]
+  `turbo run build --filter '@savvy-web/silk...'` — silk's closure, which
+  covers every suite below. pnpm-plugin-silk is not in it: that package
+  has no test, and its catalogs are gated by `rolldown-pnpm-config sync`
+  instead (see [`modules/pnpm-plugin-silk.md`](pnpm-plugin-silk.md)).[^vitest-setup]
 - **One harness package plus in-package suites.**
   - `@e2e/silk` (`e2e/silk`) runs the kit's `PackedInstall`
     (`@effected/workspaces/testing`): it packs silk's six-package closure
@@ -81,9 +80,6 @@ unit test in silk (see [`interfaces/layers-json.md`](../interfaces/layers-json.m
   - `packages/mcp/__test__/e2e/server-lifecycle.e2e.test.ts` spawns the
     built `savvy-mcp` bin, and `packages/silk/__test__/e2e/bins.e2e.test.ts`
     the carrier's built bins.[^mcp-e2e][^silk-bins-e2e]
-  - `packages/pnpm-plugin-silk/__test__/e2e/pnpmfile-contract.e2e.test.ts`
-    imports the built `dist/prod/npm/pkg/index.js` and `pnpmfile.mjs` by
-    path.[^pnpmfile-contract]
 - **A built bin still imports its workspace siblings from source.** Each
   suite that spawns one passes `NODE_OPTIONS=--import=<absolute tsx file
   URL>`; a bare `--import=tsx` inherited from pnpm's `nodeOptions` would
@@ -116,5 +112,4 @@ unit test in silk (see [`interfaces/layers-json.md`](../interfaces/layers-json.m
 [^mcp-e2e]: `packages/mcp/__test__/e2e/server-lifecycle.e2e.test.ts`
 [^silk-bins-e2e]: `packages/silk/__test__/e2e/bins.e2e.test.ts`
 [^vitest-setup]: `vitest.setup.ts`
-[^pnpmfile-contract]: `packages/pnpm-plugin-silk/__test__/e2e/pnpmfile-contract.e2e.test.ts`
 [^regen-catalog]: `packages/cli/__test__/e2e/regen-catalog.e2e.test.ts`

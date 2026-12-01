@@ -1,38 +1,14 @@
 ---
 name: pr-body
-description: >
-  Use when you are about to open a pull request, edit a pull request
-  description, write a PR summary, or update the proposed squash-commit
-  message on an existing PR. Defines the silk-release marker contract that
-  lets humans, local agents and cloud agents share one PR description without
-  overwriting each other: which regions you own, which are regenerated, and
-  the two incompatible spellings of a closing reference.
-when_to_use: >
-  Triggered by: "open a PR", "open a pull request", "create a PR", "gh pr
-  create", "gh pr edit", "write the PR description", "write a PR summary",
-  "update the PR body", "summarize this PR", "fix the proposed commit
-  message", "link the issues on this PR". Also applies whenever you are about
-  to write into a release PR's description, even if the user has not said the
-  word "pull request". Covers the DESCRIPTION only — the PR title and the
-  contents of a proposed-squash-commit fence are conventional-commit subjects
-  and belong to the commit-create skill. One gh pr create call routinely needs
-  both skills.
+description: >-
+  Use before you open a pull request or edit a pull-request description or
+  summary. Holds the silk-release marker contract: which regions of the body
+  you own, which are regenerated, and how to link issues.
 user-invocable: false
-allowed-tools: Bash(gh pr view *), Bash(gh pr list *), Bash(gh pr diff *), Bash(git log *), Bash(git diff *), Bash(git status *), Bash(${CLAUDE_PLUGIN_ROOT}/skills/commit-create/scripts/validate-message.sh *)
+allowed-tools: Bash(gh pr view *), Bash(gh pr list *), Bash(gh pr diff *), Bash(git log *), Bash(git diff *), Bash(git status *), Bash(bash *commit-create/scripts/validate-message.sh *)
 targets:
   copilot:
     allowed-tools: Bash
-    description: >-
-      Use when you are about to open a pull request, edit a pull request
-      description, write a PR summary, or update the proposed squash-commit
-      message on an existing PR. Defines the silk-release marker contract that
-      lets humans, local agents and cloud agents share one PR description
-      without overwriting each other: which regions you own, which are
-      regenerated, and the two incompatible spellings of a closing reference.
-      Triggered by "open a PR", "gh pr create", "gh pr edit", "write the PR
-      description", "update the PR body", "link the issues on this PR". Covers
-      the DESCRIPTION only; the PR title and a proposed-squash-commit fence
-      belong to the commit-create skill.
 ---
 
 # pr-body

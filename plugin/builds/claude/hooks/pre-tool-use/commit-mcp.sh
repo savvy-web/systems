@@ -10,39 +10,13 @@ hook_require_input
 TOOL=$(hook_input tool_name)
 [ -z "$TOOL" ] && exit 0
 
-# Split mcp__<server>__<op>, supporting scoped server names like
-# mcp__github-acme__list_issues. Scope segments may contain any non-`__`
-# character, so use shell parameter expansion (^___ greedy strip after a
-# scope-aware prefix) instead of a brittle char-class regex.
-# The GitKraken MCP server registers as `gitkraken` (or `GitKraken` in some
-# clients); `gk` is kept for back-compat with older configs. All three feed
-# the same safe-mcp-gk-ops.txt allow-list.
-case "$TOOL" in
-  mcp__gk__*)
-    OP="${TOOL#mcp__gk__}"
-    SERVER="gk"
-    ;;
-  mcp__gitkraken__*)
-    OP="${TOOL#mcp__gitkraken__}"
-    SERVER="gk"
-    ;;
-  mcp__GitKraken__*)
-    OP="${TOOL#mcp__GitKraken__}"
-    SERVER="gk"
-    ;;
-  mcp__github__*)
-    OP="${TOOL#mcp__github__}"
-    SERVER="github"
-    ;;
-  mcp__github-*__*)
-    REST="${TOOL#mcp__github-}"
-    OP="${REST#*__}"
-    SERVER="github"
-    ;;
-  *)
-    exit 0
-    ;;
-esac
+# silk_mcp_split reads the server and the op from the tool name: a server the
+# user configured (mcp__gitkraken__*, mcp__github-<scope>__*) or one a plugin
+# installed (mcp__plugin_<plugin>_gitkraken__*). gk, gitkraken and GitKraken
+# all feed safe-mcp-gk-ops.txt.
+silk_mcp_split "$TOOL" || exit 0
+SERVER="$SILK_MCP_SERVER"
+OP="$SILK_MCP_OP"
 
 ALLOW="${SILK_HOOK_LIB}/safe-mcp-${SERVER}-ops.txt"
 if [ ! -f "$ALLOW" ]; then exit 0; fi

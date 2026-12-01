@@ -7,7 +7,7 @@ tags: [build, deps, compat]
 x-okfit-supersedes: typescript-6-dts-pin.md
 generated:
   by: okfit/claude-code
-  at: 2026-11-10T16:02:50Z
+  at: 2026-12-01T07:45:44Z
 sources:
   - id: tp-manifest
     resource: https://github.com/savvy-web/systems/blob/3cb3a9ff/packages/tsdown-plugins/package.json
@@ -36,7 +36,7 @@ verified:
     at: 2026-11-10T15:51:58Z
 x-okfit-integrity:
   generated:
-    body: e509183f79007166
+    body: 90a537bbff87d36b
   verified:
     by: human:spencer
     at: 2026-11-10T15:51:58Z
@@ -45,7 +45,7 @@ x-okfit-integrity:
 
 # Emit declarations through TypeScript 7.1's compiler API, pinned exactly in tsdown-plugins
 
-> **Deprecated.** The pin lived in the deleted `@savvy-web/tsdown-plugins`; declaration emission is now `effected package build`'s, and typescript comes from `catalog:effected:build` — see [kit-package-build](../decisions/kit-package-build.md). Kept for history.
+> **Deprecated.** The pin lived in the deleted `@savvy-web/tsdown-plugins`; declaration emission is now `effected package build`'s, and typescript comes from `catalog:effected` — see [kit-package-build](../decisions/kit-package-build.md). Kept for history.
 
 ## Context
 

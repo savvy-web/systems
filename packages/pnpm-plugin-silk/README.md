@@ -33,10 +33,11 @@ Reference Silk catalogs in your `package.json`:
   "devDependencies": {
     "@biomejs/biome": "catalog:lint",
     "lint-staged": "catalog:lint",
-    "@rspress/core": "catalog:docs"
+    "@savvy-web/silk": "catalog:silk"
   },
   "peerDependencies": {
-    "@biomejs/biome": "catalog:lint:peers"
+    "@biomejs/biome": "catalog:lint:peers",
+    "@savvy-web/silk-effects": "catalog:silk:peers"
   }
 }
 ```
@@ -49,10 +50,10 @@ Two catalogs ship with the plugin, each paired with a `:peers` variant that carr
 
 | Catalog | Peer catalog | Contents |
 | ------- | ------------ | --------- |
-| `docs` | `docs:peers` | `@rspress/core` and its sitemap and mermaid plugins, VitePress and Vite |
+| `silk` | `silk:peers` | The Silk packages themselves: `@savvy-web/silk`, `cli`, `mcp`, `changelog`, `silk-effects`, `silk-core` and `templates`, each at its current release. The peer range floors each to its minor |
 | `lint` | `lint:peers` | Biome, `@changesets/cli`, commitlint, husky, `lint-staged`, `markdownlint-cli2` and Turborepo |
 
-The `build`, `silk` and `test` catalogs are gone. Effect and the build toolchain are not here either. `effect`, the whole `@effect/*` family and the `@effected/*` kit come from [`@effected/pnpm-plugin-effected`](https://www.npmjs.com/package/@effected/pnpm-plugin-effected) as `catalog:effected`. TypeScript, `tsx`, `tsdown`, React and the `@types/*` packages come from its `catalog:effected:build`. A repo that builds on Effect installs that config dependency alongside this one. Vitest's versions follow the peer ranges `@vitest-agent/plugin` declares; until it ships a catalog of its own, write them as plain ranges. Pin `@types/bun` directly.
+The `build`, `docs` and `test` catalogs are gone. Effect and the build toolchain are not here either. `effect`, the whole `@effect/*` family and the `@effected/*` kit come from [`@effected/pnpm-plugin-effected`](https://www.npmjs.com/package/@effected/pnpm-plugin-effected) as `catalog:effected`. TypeScript, `tsx`, `tsdown`, React and the `@types/*` packages come from that same `catalog:effected`. A repo that builds on Effect installs that config dependency alongside this one. Vitest and Vite come from [`@vitest-agent/pnpm-plugin-vitest-agent`](https://www.npmjs.com/package/@vitest-agent/pnpm-plugin-vitest-agent) as `catalog:vitest`. Pin `@types/bun` directly.
 
 ## Features
 

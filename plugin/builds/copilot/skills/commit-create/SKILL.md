@@ -1,6 +1,6 @@
 ---
 name: commit-create
-description: "Use when you are about to create, amend or squash a git commit, finalize or ship a branch, write a pull-request TITLE, or compose a conventional commit message in any form, including the contents of a proposed-squash-commit block. Defines the commit-message contract enforced by @savvy-web/commitlint: type enum, tdd scope grammar, subject rules, the brevity doctrine for bodies, DCO signoff, comma-separated Closes trailers, signing posture, and a pre-commit checklist. Triggered by \"commit this\", \"write a commit message\", \"amend\", \"squash\", \"wrap up this branch\", \"ship it\", \"land this\", \"write the PR title\". Does NOT apply to the prose of a PR description; that is the pr-body skill."
+description: Use before you create, amend or squash a git commit, write a pull-request title, or fill a proposed-squash-commit block. Holds the commitlint contract and the one script that validates a message and commits it.
 user-invocable: false
 allowed-tools:
   - execute
@@ -28,6 +28,8 @@ So `gh pr create --title` is this skill's business and `--body` is not, and a
 single `gh pr create` call routinely needs both. When you are writing a PR
 description that contains a squash-commit fence, follow `pr-body` for the
 document and this skill for what goes inside the fence.
+
+## Validate before you commit
 
 <EXTREMELY_IMPORTANT>
 You CANNOT eyeball a 300-character body line, a 100-character header, or a
@@ -74,40 +76,13 @@ the hook; do not bypass it.
 
 ### Which repository the commit lands in
 
-`commit.sh` and `validate-message.sh` resolve the target repository the same
-way, and the current working directory is the primary authority:
+Your working directory decides. `commit.sh` and `validate-message.sh` use the git repository that holds your cwd, and inside a linked worktree that is the worktree, never the primary checkout. `CLAUDE_PROJECT_DIR` and `SILK_PROJECT_DIR` never override it. To commit in another repository, `cd` into it first:
 
-1. **Your cwd, if it is inside a git repository, wins.** They run
-   `git -C "$PWD" rev-parse --show-toplevel` first. Inside a linked git
-   worktree (e.g. `.claude/worktrees/agent-*/`) this correctly resolves to
-   the WORKTREE's own root, never the primary checkout — that is where the
-   commit belongs.
-2. **`CLAUDE_PROJECT_DIR` and `SILK_PROJECT_DIR` are fallbacks, not
-   overrides.** Both are routinely inherited: `CLAUDE_PROJECT_DIR` is the
-   host's pin to the session's primary checkout, and a coordinating
-   session's `SILK_PROJECT_DIR` reaches every subagent it starts in a
-   worktree. When either names another worktree of the same repository, cwd
-   still wins (a `SILK_PROJECT_DIR` mismatch prints a one-line `NOTICE`). If
-   either instead names a genuinely different repository (no shared git
-   history with cwd — a cross-repo agent session, or a stale value left over
-   from earlier, unrelated work) the scripts refuse rather than guess,
-   printing an error that names both paths. Fix this by `cd`-ing to the repo
-   you mean to operate on, or by unsetting the variable.
-3. Outside any git repository entirely (cwd resolution itself fails), the
-   fallback chain is `SILK_PROJECT_DIR` → `CLAUDE_PROJECT_DIR` → the literal
-   cwd. To target another repository, `cd` into it:
+```bash
+cd /path/to/intended/repo && bash "<skill base directory>/scripts/commit.sh" <message-file>
+```
 
-   ```bash
-   cd /path/to/intended/repo && bash "<skill base directory>/scripts/commit.sh" <message-file>
-   ```
-
-This is the fix for a family of reproduced bugs — savvy-web/systems issues
-706, 474, 434 and 418 — where an inherited, stale
-`SILK_PROJECT_DIR`/`CLAUDE_PROJECT_DIR` silently outranked the actual working
-tree, including a near-miss where one agent's commit almost landed on another
-agent's staged tree. If `commit.sh` ever reports the wrong repository, that
-is a bug in the resolution above, not something to work around by exporting
-an env var and moving on without understanding why it was necessary.
+If a script refuses and names two paths, or reports the wrong repository, read [which repository a commit lands in](references/repository-resolution.md) before you change any variable.
 
 If the commit is being made through an MCP tool (GitKraken) or as a `gh pr
 create`/`gh pr edit` body instead of a Bash `git commit` — where there is no
@@ -356,9 +331,8 @@ contains a ticket number and the work closes that issue, always include it.
 ## Signing posture
 
 If the project's git config has `commit.gpgsign=true`, commits must be
-signed. The SessionStart context block includes a `<signing_diagnostic>`
-element that reports the current signing state. Consult it when composing a
-commit on a machine where signing is configured.
+signed. Check with `git config --get commit.gpgsign` before you compose a
+commit on a machine you have not committed from in this session.
 
 If signing is required and the key does not resolve or the agent is
 unresponsive, do not silently create an unsigned commit. Report the signing
@@ -367,88 +341,9 @@ configuration.
 
 ---
 
-## Good examples
+## Examples
 
-These are the target. Note how much they leave out.
-
-### Bullets — a commit that did several separable things
-
-```text
-feat(actions): canonicalize GitHub Actions skills
-
-- Consolidate Actions skills into indexed guidance with focused references
-- Add action design and repository structure skills
-- Preload the complete Actions skill suite in action-engineer
-- Validate construct coverage across exported package APIs
-
-Signed-off-by: Spencer Beggs <spencer@savvyweb.systems>
-```
-
-### Bullets with a Closes trailer
-
-```text
-feat: add deferred runtime action capabilities
-
-- Add branch, cache digest, child environment, lockfile, and npm cache APIs
-- Document schemastore usage and correct its example
-- Publish changesets for package and dependency updates
-
-Closes #218
-
-Signed-off-by: Spencer Beggs <spencer@savvyweb.systems>
-```
-
-### Prose — one idea worth two sentences
-
-Reach for this shape only when the point is a trap or constraint the diff
-does not reveal on its own.
-
-```text
-ai(design): record the duplicate-service-identity trap
-
-Two resolved copies of one @effected package are two distinct Context.Service tags, so a layer built from one does not satisfy a requirement expressed by the other.
-
-It surfaces as a service reading unprovided in a graph that visibly provides it, not as a version error, which sends a reader looking for a signature change that never happened.
-
-Closes #16, #17, #18
-
-Signed-off-by: Spencer Beggs <spencer@savvyweb.systems>
-```
-
-### No body at all
-
-```text
-tdd(14:green): implement scope validator for tdd commits
-
-Signed-off-by: Spencer Beggs <spencer@savvyweb.systems>
-```
-
----
-
-## Bad examples
-
-```text
-feat: Updated Things
-```
-
-Problems: past tense ("Updated"), vague ("Things"), capital U.
-
-```text
-fix: fixed the bug where the thing crashes when the other thing is missing and also updated the error message and added a test
-```
-
-Problems: past tense, run-on subject over 100 chars, multiple distinct changes crammed into one line.
-
-```text
-chore: dependency updates
-
-## Changes
-- Updated `effect` from 3.1.0 to 3.14.0
-- Updated `@effect/cli` from 0.46.0 to 0.52.0
-- Updated 47 transitive dependencies in the lockfile
-```
-
-Problems: markdown header in body, enumerating transitive lockfile entries.
+[More examples](references/examples.md) has four good messages (bullets, bullets with a `Closes` trailer, prose, no body) and three bad ones with the reason each fails. Read it when you are unsure what shape a message should take. The pair below is the one to know.
 
 ### The failure mode this skill exists to prevent
 
@@ -525,6 +420,6 @@ bash "<skill base directory>/scripts/commit.sh" <message-file>
 This is not an optional pre-check — it is the entire mechanism by which a
 commit gets created in this workflow. It validates against the real
 commitlint preset and only execs `git commit -F <message-file>` on success.
-See "Validate before you commit" at the top of this skill for why a separate
+See "Validate before you commit" above for why a separate
 "check, then commit" sequence is the specific failure this replaces, and for
 the `--amend`/`-S` passthrough form.

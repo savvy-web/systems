@@ -1,6 +1,3 @@
-[package.build.meta]
-localPaths = ["../../website/lib/models/silk-effects"]
-
 [package.build.meta.tsdoc]
 # A list replaces the default _base rule, so it is restated here.
 suppressWarnings = [

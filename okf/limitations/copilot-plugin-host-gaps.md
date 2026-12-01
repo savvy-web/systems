@@ -12,10 +12,10 @@ sources:
     resource: ../../plugin/pluginfinity.config.ts
 generated:
   by: okfit/claude-code
-  at: 2026-11-21T01:23:57Z
+  at: 2026-12-01T07:45:44Z
 x-okfit-integrity:
   generated:
-    body: 8c32519d8c647f63
+    body: 7102c23cf39d3da4
 ---
 
 # The Copilot build of silk drops context nudges, monitors and project discovery
@@ -28,9 +28,11 @@ This bounds [silk-plugin](../modules/silk-plugin.md) on GitHub Copilot. The Clau
 - **The Stop changeset nudge never appears.** It is a `systemMessage`, and Copilot has none.[^copilot-build]
 - **No monitors.** Copilot has no monitor mechanism, so the build omits `dogfood-mail` and `gitmodules-drift` (two `monitor-omitted` notes). Drift and new dogfood mail are found only by asking.[^config]
 - **NotebookEdit has no Copilot tool.** Copilot's build maps no tool to `NotebookEdit`, so the `repos-fs-guard` and `env-file-guard` matchers name it only for Claude Code; on Copilot those entries guard the file tools Copilot does have.[^copilot-build]
-- **No `it2` skill**, which is Claude-only (`targets: { copilot: false }`). The dogfood skill still describes its optional it2 transport and the dogfood-mail monitor on Copilot.[^copilot-build]
+- **No `it2` skill**, which is Claude-only (`targets: { copilot: false }`). The dogfood skill still describes its optional it2 transport on Copilot, since that drives the `it2` CLI directly and needs no skill; in place of the monitor paragraph it says nothing watches the mailbox on this host and to run `--status` to find new mail.[^copilot-build]
+- **Agents cannot load skills.** `Skill`, `AskUserQuestion` and `SendMessage` are dropped from both agents' tools. `changeset-manager` therefore reads its five reference pages through page links in its body, which the Copilot build renders as "the `changeset` skill's `references/<page>.md`".[^copilot-build]
 - **savvy-mcp inspects the plugin root unless the model passes `cwd`.** Copilot gives an MCP server no project (see [copilot-plugin-host-environment](../measurements/copilot-plugin-host-environment.md)). The orientation tells the model to pass the project root as `cwd` to every tool; a call that omits it reads the wrong tree.[^copilot-build]
 - **Session values reach hooks and `list.sh`, not the model's shell.** Copilot has no `CLAUDE_ENV_FILE`, so a command the model runs by hand does not see `SILK_PACKAGE_MANAGER` (the `env-shell-unsupported` note).[^copilot-build]
+- **No `if` prefilter.** Copilot's hooks file has no `if`, so every hook starts a process on each matcher hit and filters in the script: a plain Bash call starts seven hook processes there against five on Claude Code. The build gives Copilot each hook once through `copilot.hooks`, so nothing runs twice and no behaviour differs.[^config]
 - **Agent and skill tool grants are wider.** Copilot has no per-command Bash rules, so `Bash(git *)`-style grants become a whole-`Bash` grant.[^copilot-build]
 
 ## Why that is acceptable
@@ -39,7 +41,7 @@ Every gap is a missing host capability, not a silk defect, and none weakens a gu
 
 ## Not yet verified live
 
-These are pluginfinity's documented assumptions, not observations: whether Copilot reports other servers' MCP tools under the `mcp__github…`/`mcp__gk…` names the `commit-mcp`, `repos-mcp-guard` and `dogfood-guard` matchers expect; whether a Copilot model substitutes the `<skill base directory>` placeholder `{{skill_dir}}` renders; whether it follows the `cwd` instruction; and whether Copilot hook input always carries an absolute `cwd`. Each needs a live Copilot session to settle.[^copilot-build]
+These are pluginfinity's documented assumptions, not observations: whether Copilot reports other servers' MCP tools under the `mcp__github…`/`mcp__gk…` names the `commit-mcp`, `repos-mcp-guard` and `dogfood-guard` matchers expect; whether a Copilot model substitutes the `<skill base directory>` placeholder `{{skill_dir}}` renders; whether it follows the `cwd` instruction; whether it follows a rendered page link from an agent body to the skill's `references/` page; and whether Copilot hook input always carries an absolute `cwd`. Each needs a live Copilot session to settle.[^copilot-build]
 
 [^copilot-build]: `../../plugin/builds/copilot`
 [^config]: `../../plugin/pluginfinity.config.ts`

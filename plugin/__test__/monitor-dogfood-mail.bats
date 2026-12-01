@@ -94,7 +94,7 @@ write_mail() {
 		'{"at":"2026-07-16T00:00:00Z","event":"mail-received","role":"downstream","phase":"adopting","ball":"ours","round":2}'
 	run env CLAUDE_PROJECT_DIR="$CLAUDE_PROJECT_DIR" node "$MONITOR" --once
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'dogfood: ball is ours in loop "effected" (phase: adopting)'* ]]
+	[[ "$output" == *'dogfood: ball is ours in loop "effected" (phase: adopting). Load the /silk:dogfood skill before you act on it.'* ]]
 	done
 }
 
@@ -132,6 +132,9 @@ write_mail() {
 	run env CLAUDE_PROJECT_DIR="$CLAUDE_PROJECT_DIR" node "$MONITOR" --once
 	[ "$status" -eq 0 ]
 	[[ "$output" == *'dogfood mail from effected: handoff (round 2) — Round 2 handoff: npm kit changes'* ]]
+	# Nothing loads the dogfood skill because a mail file was read, so the
+	# notification itself names it.
+	[[ "$output" == *'dogfood mail from effected: handoff (round 2) — Round 2 handoff: npm kit changes. Load the /silk:dogfood skill before you act on it.'* ]]
 	done
 }
 

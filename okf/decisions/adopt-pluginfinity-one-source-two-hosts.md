@@ -16,7 +16,7 @@ sources:
     title: pluginfinity 0.3.0, the release that closed the 2026-10-06/07 dogfood rounds
 generated:
   by: okfit/claude-code
-  at: 2026-10-07T16:26:44Z
+  at: 2026-12-01T07:45:44Z
 verified:
   - by: human:spencer
     at: 2026-10-07T16:15:02Z
@@ -26,7 +26,7 @@ verified:
     at: 2026-10-13T17:19:17Z
 x-okfit-integrity:
   generated:
-    body: 6e63e0d8ec82d2b0
+    body: 2986f3a19123cfbc
   verified:
     by: human:spencer
     at: 2026-10-13T17:19:17Z
@@ -41,7 +41,7 @@ x-okfit-integrity:
 
 ## Decision
 
-Make `plugin/`, a private workspace package, the plugin's only source, and generate both hosts from it with `pluginfinity` (`^0.3.0`, from npm):[^config]
+Make `plugin/`, a private workspace package, the plugin's only source, and generate both hosts from it with `pluginfinity` (`^0.3.0` at adoption, `^0.6.0` now, from npm):[^config]
 
 - **One config, two builds.** `pluginfinity.config.ts` declares the manifest, the hooks, the MCP and LSP servers, the monitors and the session env; `pluginfinity build` writes `plugin/builds/claude/` and `plugin/builds/copilot/`, both committed. Skills and agents carry host tokens and host blocks instead of being forked per host.
 - **Plumbing belongs to the library.** Input parsing, project-dir resolution (input `cwd` first, the #274 worktree contract), the CLI relay, responses, logging (`$XDG_STATE_HOME/pluginfinity/silk/`), the fail policy (`failClosed: true` on the six guards) and the session env (a declared `env` block plus `scripts/env-setup.sh`) come from pluginfinity's hook, server, monitor, log and env libraries. silk keeps only its own logic and helpers (`hooks/lib/silk/`).

@@ -1,5 +1,25 @@
 # Log
 
+## 2026-12-01
+
+* Updated @savvy-web/pnpm-plugin-silk catalog names
+* Updated Author silk plugin hooks, scripts, skills and tests on the pluginfinity libraries
+* Updated Build every package with the kit's effected package build, linked to source
+* Updated Build the silk plugin from one pluginfinity source for two hosts
+* Updated Emit declarations through TypeScript 7.1's compiler API, pinned exactly in tsdown-plugins
+* Updated Kit Effect peers supplied via the effected catalog
+* Updated Resolve workspace packages from source; never re-add install-time builds
+* Updated Run Biome only through biome_check or the three sanctioned root scripts
+* Added Serve the Silk family as a catalog that rolldown-pnpm-config sync owns
+* Updated Spell dependency ranges through purpose-scoped catalogs
+* Updated Split commit messages and PR descriptions on document, not command
+* Updated The Copilot build of silk drops context nudges, monitors and project discovery
+* Updated The savvy CLI carries ink and react as regular dependencies, loaded only to draw
+* Updated The savvy tool closure pins its kit and in-repo edges exactly
+* Updated e2e
+* Updated pnpm-plugin-silk
+* Updated silk-plugin
+
 ## 2026-11-28
 
 * Updated @savvy-web/pnpm-plugin-silk catalog names

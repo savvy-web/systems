@@ -46,10 +46,10 @@
 		"effect": "catalog:effected:exact"
 	},
 	"devDependencies": {
-		"@types/node": "catalog:effected:build",
-		"tsx": "catalog:effected:build",
-		"typescript": "catalog:effected:build",
-		"vitest": "^5.1.0"
+		"@types/node": "catalog:effected",
+		"tsx": "catalog:effected",
+		"typescript": "catalog:effected",
+		"vitest": "catalog:vitest"
 	},
 	"publishConfig": {
 		"access": "public",

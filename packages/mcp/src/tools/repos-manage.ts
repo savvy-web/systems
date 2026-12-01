@@ -289,7 +289,7 @@ export const reposManage = (
 				// same check narrowing the type, so it never refuses a decoded request.
 				const operation = noteOperation(request);
 				if (Result.isFailure(operation)) {
-					return yield* ToolRefusal.refuse(`repos_manage note: ${operation.failure}.`, REQUEST_REMEDIATION);
+					return yield* ToolRefusal.refuse(`repos_manage note: ${operation.failure}`, REQUEST_REMEDIATION);
 				}
 				return { action: "note" as const, result: yield* manager.note(root, request.name, operation.success) };
 			}

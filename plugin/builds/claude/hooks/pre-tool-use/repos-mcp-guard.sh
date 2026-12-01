@@ -27,31 +27,11 @@ hook_require_input
 TOOL=$(hook_input tool_name)
 [ -z "$TOOL" ] && exit 0
 
-# Same server/op split as commit-mcp.sh (mcp__gk__*, mcp__gitkraken__*,
-# mcp__GitKraken__*, mcp__github__*, mcp__github-<scope>__*). Only the op
-# suffix matters here -- the write-op set below is identical across both
-# servers.
-case "$TOOL" in
-	mcp__gk__*)
-		OP="${TOOL#mcp__gk__}"
-		;;
-	mcp__gitkraken__*)
-		OP="${TOOL#mcp__gitkraken__}"
-		;;
-	mcp__GitKraken__*)
-		OP="${TOOL#mcp__GitKraken__}"
-		;;
-	mcp__github__*)
-		OP="${TOOL#mcp__github__}"
-		;;
-	mcp__github-*__*)
-		REST="${TOOL#mcp__github-}"
-		OP="${REST#*__}"
-		;;
-	*)
-		exit 0
-		;;
-esac
+# Same server/op split as commit-mcp.sh (silk_mcp_split: unprefixed and
+# plugin-namespaced GitKraken and GitHub servers). Only the op matters here:
+# the write-op set below is the same for both servers.
+silk_mcp_split "$TOOL" || exit 0
+OP="$SILK_MCP_OP"
 
 case "$OP" in
 	git_add_or_commit|git_push|git_branch|git_checkout|git_stash|git_worktree|create_or_update_file|delete_file|push_files)

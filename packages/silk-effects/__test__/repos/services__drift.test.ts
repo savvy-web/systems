@@ -86,7 +86,7 @@ function driftLayer(
 	// out-of-sync entry. Discriminate on the cwd: only a call from INSIDE a
 	// vendored tree is the nested probe, and these fixtures have no nested
 	// submodules.
-	const gitStub = Layer.succeed(Git, {
+	const gitStub = Git.layerTest({
 		submoduleStatus: (cwd: string) =>
 			Effect.succeed(cwd.includes(`/${REPOS_DIR}/`) ? (options.nestedStatuses ?? []) : statuses),
 		// The local-registration authority. Empty is the healthy case: no
@@ -96,7 +96,7 @@ function driftLayer(
 				...(options.configEntries ?? []),
 				...(listOptions?.scope === "local" ? [] : (options.globalConfigEntries ?? [])),
 			]),
-	} as never);
+	});
 
 	return ReposDrift.layer.pipe(
 		Layer.provide(configStoreStub),
@@ -453,9 +453,9 @@ describe("ReposDrift.check", () => {
 					write: () => Effect.die("not stubbed"),
 					update: () => Effect.die("not stubbed"),
 				} as never);
-				const gitStub = Layer.succeed(Git, {
+				const gitStub = Git.layerTest({
 					submoduleStatus: () => Effect.die("submoduleStatus must not be called on an unparsable .gitmodules"),
-				} as never);
+				});
 				const layer = ReposDrift.layer.pipe(
 					Layer.provide(configStoreStub),
 					Layer.provide(gitStub),
@@ -489,9 +489,9 @@ describe("ReposDrift.check", () => {
 					write: () => Effect.die("not stubbed"),
 					update: () => Effect.die("not stubbed"),
 				} as never);
-				const gitStub = Layer.succeed(Git, {
+				const gitStub = Git.layerTest({
 					submoduleStatus: () => Effect.die("submoduleStatus must not be called on a permission-denied read"),
-				} as never);
+				});
 				// A volume where `.gitmodules` genuinely EXISTS, with the read denied on top.
 				// The previous `layerNoop` stub had no volume at all, so the file was also
 				// absent — leaving the two cases this test exists to separate (denied vs.

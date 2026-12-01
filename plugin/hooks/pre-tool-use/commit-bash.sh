@@ -26,7 +26,9 @@ fi
 # Code's shape; hook_relay re-emits it for the running host. CLI
 # failures are logged and the hook falls through to a no-op, so a broken CLI
 # never blocks the agent (fail-open).
-if bash "${SILK_HOOK_LIB}/is-commit-related.sh" "$COMMAND"; then
+# `--message`: only a command that carries its message on the command line.
+# commit.sh reads a file and validates it itself, so there is nothing to check.
+if bash "${SILK_HOOK_LIB}/is-commit-related.sh" "$COMMAND" --message; then
 	hook_cd_project || true
 	RUN=$(silk_cli_runner)
 	ENVELOPE=$(hook_envelope claude)

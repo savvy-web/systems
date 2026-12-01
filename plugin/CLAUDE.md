@@ -8,7 +8,7 @@
 - **Commands.** Root `pnpm test:hooks` runs `NODE_OPTIONS= bash plugin/__test__/run-tests.sh` (blanked so the workspace's `--import=tsx` does not reach the monitor suites' temp cwd, where `tsx` cannot resolve), which builds, shellchecks the built scripts of both targets, runs bats on both hosts and finishes with `build --check`. In this package, `pnpm run build:check` is the drift check alone and `pnpm run validate` is `pluginfinity validate`. `pnpm build` also rebuilds it through turbo (the package's single `build` script). The `pr-body` skill drift test (`__test__/pr-body-skill-sync.test.ts`) runs under `pnpm test`.
 - **Versioning.** Independent of `@savvy-web/silk`. Write a changeset for `@savvy-web/ai-plugins`; its `versionFiles` bump both built manifests. Never hand-bump `package.json` or a built `plugin.json`.
 - **The plugin name `silk` is load-bearing**, as are the `savvy-mcp` server key and the `biome` LSP key. Claude names the tools `mcp__plugin_silk_savvy-mcp__<tool>`, and skills, agents and hooks spell them that way.
-- **Hooks run on pluginfinity's library.** Mark a guard `failClosed: true`, declare session variables in the config's `env` (never `SILK_PROJECT_DIR`), and test every hook and script on both targets.
+- **Hooks run on pluginfinity's library.** Mark a guard `failClosed: true`, declare session variables in the config's `env` (never `SILK_PROJECT_DIR`), and test every hook and script on both targets. A hook that is not a guard may take `if` rules (Claude Code's prefilter) in `pluginfinity.config.ts`: they must be a superset of the script's own filter, the script keeps that filter, and a `failClosed` guard takes none. `__test__/hook-prefilters.bats` pins the rules and the hook processes each tool call starts.
 
 ## Design
 
@@ -41,4 +41,4 @@ Traps:
 → `@../okf/gotchas/markdownlint-fix-renumbers-host-block-lists.md` — load before writing a host block inside a list.
 → `@../okf/gotchas/gitignore-build-rule-hides-plugin-build-skill.md` — load before adding a skill or directory under `plugin/`, or trusting `build --check` to prove a file is committed.
 → `@../okf/gotchas/pkill-monitor-kills-every-session.md` — load before stopping a monitor.
-→ `@./skills/dogfood/SKILL.md` (its "Doorbell on `--send`" rule) — load when touching the dogfood doorbell.
+→ `@./skills/dogfood/references/it2-transport.md` (its "Doorbell on `--send`" rule) — load when touching the dogfood doorbell.

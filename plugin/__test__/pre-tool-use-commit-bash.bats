@@ -116,3 +116,27 @@ STUB
 	[ "$output" = "{}" ]
 	done
 }
+
+# commit.sh carries its message in a file and validates it itself, so the
+# message check has nothing to read on the command line: the CLI is not run.
+# (The PostToolUse check does run for it; see post-tool-use-commit-bash.bats.)
+@test "commit.sh: no message on the command line, so the CLI is not run" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_repo_project >/dev/null
+	force_npm_runner
+	use_stub_bin
+	export SILK_CLI_CALLS="${SILK_TMP}/cli-calls"
+	: >"$SILK_CLI_CALLS"
+	write_stub npx <<'STUB'
+#!/usr/bin/env bash
+cat >/dev/null 2>&1 || true
+echo ran >>"$SILK_CLI_CALLS"
+printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"CLI-PRE-COMMIT-RAN"}}'
+STUB
+	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.bash-commit-script.json"
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+	[ ! -s "$SILK_CLI_CALLS" ]
+	done
+}

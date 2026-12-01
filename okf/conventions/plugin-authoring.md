@@ -20,12 +20,14 @@ sources:
     resource: ../../plugin/__test__/fail-closed-guards.bats
   - id: run-tests
     resource: ../../plugin/__test__/run-tests.sh
+  - id: prefilters
+    resource: ../../plugin/__test__/hook-prefilters.bats
 generated:
   by: okfit/claude-code
-  at: 2026-10-07T19:16:22Z
+  at: 2026-12-01T07:45:44Z
 x-okfit-integrity:
   generated:
-    body: 2d451e7aabdf1dad
+    body: aa2680216442d714
 ---
 
 # Author silk plugin hooks, scripts, skills and tests on the pluginfinity libraries
@@ -37,7 +39,8 @@ These rules apply to everything under `plugin/`. Where to make a change, and com
 - **Register every hook in `pluginfinity.config.ts`**, with its event, matcher, timeout and script. There is no hand-written `hooks.json`. Every built entry runs the script through `bash` with `PLUGINFINITY_EVENT` set (`scripts.invoke: "bash"`), so never rely on the exec bit or a shebang.[^config]
 - **Use the library for all plumbing**, never hand-rolled helpers. Read the payload with `hook_input`, reject a malformed one with `hook_require_input`, and resolve the tree with `hook_project_dir`/`hook_cd_project`. Call the `savvy` CLI through `hook_envelope claude` piped into the CLI and `hook_relay` on its output. Respond with `hook_noop`/`hook_allow "<reason>"`/`hook_deny`/`hook_context`/`hook_system_message`, and log with `hook_log`/`hook_debug`. Find the plugin root with `hook_plugin_root`, never `CLAUDE_PLUGIN_ROOT`.[^hook-env]
 - **Keep silk-only helpers in `hooks/lib/silk/`** (package-manager detection and the `savvy` runner, segment splitting, the safe-command lists). The library under `hooks/lib/pluginfinity/` and `lib/pluginfinity/` exists only in the builds.[^hook-env]
-- **Mark a guard `failClosed: true`.** The library's exit trap fails open, so a crashing hook answers nothing and the call proceeds. That is right for advisory hooks (`commit-*`, `biome-prefer-mcp`, PostToolUse, SessionStart, Stop) and wrong for a guard. The six guards are `biome-direct-deny`, `repos-bash-guard`, `repos-mcp-guard`, `repos-fs-guard` and both `dogfood-guard` entries. A new guard joins that list and `fail-closed-guards.bats`.[^config][^fail-closed]
+- **Mark a guard `failClosed: true`.** The library's exit trap fails open, so a crashing hook answers nothing and the call proceeds. That is right for advisory hooks (`commit-*`, `biome-prefer-mcp`, PostToolUse, SessionStart, Stop) and wrong for a guard. The eight guard entries are `biome-direct-deny`, `repos-bash-guard`, `repos-mcp-guard`, `repos-fs-guard`, both `dogfood-guard` entries and both `env-file-guard` entries. A new guard joins that list and `fail-closed-guards.bats`.[^config][^fail-closed]
+- **Give a hook `if` rules only when they are a superset of the script's own filter, and keep that filter in the script.** `if` is Claude Code's prefilter: no process starts for a call the rule does not match. A host that ignores it (Copilot, an older Claude Code) then costs a process and changes nothing. Never put one on a `failClosed` guard, or on PreToolUse `commit-bash.sh`, which must see every Bash call. A Bash rule matches each parsed command's words, so it cannot see a redirect target, and a hook that acts on the raw command string cannot be prefiltered. Root a path rule at `/` (`//**/…`) so it matches a file in another worktree. Declare the rules as `prefilters` on the hook's spec, so the Claude build gets one entry per rule and `copilot.hooks` gets the hook once. A call that matches two of a script's rules starts the script twice: a hook that speaks claims the call with `silk_claim_call`, or makes its marker with an exclusive create. Add the rule set to `hook-prefilters.bats`.[^config][^prefilters]
 - **Resolve the project from the call, not the session.** `hook_project_dir` takes an absolute input `cwd` walked up to the nearest `.git` (a worktree's `.git` file counts), else that `cwd` as given; with no usable `cwd`, Claude answers `CLAUDE_PROJECT_DIR`, then `$PWD` walked up, and Copilot answers `$PWD` unwalked. A relative `cwd` is ignored. It never returns empty, so write no "nothing resolves" branch. This is the #274 worktree contract: an env var must never outrank the call's own `cwd`.[^hook-env]
 - **Ask the library about the host; don't branch on it.** Use `hook_supports <capability>` (response kinds, `env-shell`, `server-project`), `hook_has <monitor|skill|agent|server> <name>` for shipped components, and `hook_tool_prefix savvy-mcp` for the MCP prefix. The plugin has no `hook_host` branch: even the Copilot-only `cwd` note goes through `silk_mcp_needs_cwd`, which asks `hook_supports server-project`. Keep it that way.[^hook-env]
 - **Logs go to one place:** `$XDG_STATE_HOME/pluginfinity/silk/error.log`, plus `debug.log` under `PLUGINFINITY_DEBUG=1`, read with `pluginfinity logs --plugin silk` (`--human` under an agent). Add no `SILK_*_LOG` override.
@@ -78,3 +81,4 @@ These rules apply to everything under `plugin/`. Where to make a change, and com
 [^common]: `../../plugin/__test__/common.bash`
 [^fail-closed]: `../../plugin/__test__/fail-closed-guards.bats`
 [^run-tests]: `../../plugin/__test__/run-tests.sh`
+[^prefilters]: `../../plugin/__test__/hook-prefilters.bats`

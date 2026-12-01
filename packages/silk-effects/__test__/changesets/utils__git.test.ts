@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { expect, layer } from "@effect/vitest";
 import { Git as GitService } from "@effected/git";
+import { GitFixture } from "@effected/git/testing";
 import { Effect, Layer } from "effect";
 import { gitListChangesetFilesAtRef } from "../../src/changesets/utils/git.js";
 
@@ -32,13 +33,7 @@ function git(cwd: string, ...args: string[]): string {
 	return execFileSync("git", args, {
 		cwd,
 		encoding: "utf8",
-		env: {
-			...process.env,
-			GIT_AUTHOR_NAME: "Test",
-			GIT_AUTHOR_EMAIL: "t@example.com",
-			GIT_COMMITTER_NAME: "Test",
-			GIT_COMMITTER_EMAIL: "t@example.com",
-		},
+		env: { ...process.env, ...GitFixture.env },
 	});
 }
 
@@ -51,7 +46,6 @@ layer(GitLive)("gitListChangesetFilesAtRef", (it) => {
 			writeFileSync(join(dir, ".changeset", "committed-two.md"), ["---", '"@x/b": patch', "---", ""].join("\n"));
 
 			git(dir, "init", "--quiet", "-b", "main");
-			git(dir, "config", "commit.gpgsign", "false");
 			git(dir, "add", "-A");
 			git(dir, "commit", "--quiet", "-m", "base commit");
 
@@ -67,7 +61,6 @@ layer(GitLive)("gitListChangesetFilesAtRef", (it) => {
 			writeFileSync(join(dir, ".changeset", "committed.md"), ["---", '"@x/a": patch', "---", ""].join("\n"));
 
 			git(dir, "init", "--quiet", "-b", "main");
-			git(dir, "config", "commit.gpgsign", "false");
 			git(dir, "add", "-A");
 			git(dir, "commit", "--quiet", "-m", "base commit");
 
@@ -97,7 +90,6 @@ layer(GitLive)("gitListChangesetFilesAtRef", (it) => {
 			writeFileSync(join(dir, ".changeset", "committed.md"), ["---", '"@x/a": patch', "---", ""].join("\n"));
 
 			git(dir, "init", "--quiet", "-b", "main");
-			git(dir, "config", "commit.gpgsign", "false");
 			git(dir, "add", "-A");
 			git(dir, "commit", "--quiet", "-m", "base commit");
 

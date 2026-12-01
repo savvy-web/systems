@@ -77,22 +77,22 @@ The upstream repo's own journal for the same loop mirrors phase/ball but drops w
 
 ## Appending a line
 
-Append with `skills/dogfood/scripts/journal-append.sh` (savvy-web/systems#338) — it inherits the last valid line, patches only what you pass, validates the event/phase/ball enums, and appends only on success. This replaces hand-rolling the full `jq` object on every append.
+Append with the `journal-append.sh` command in `SKILL.md` (savvy-web/systems#338). The blocks below show only its arguments. It inherits the last valid line, patches only what you pass, validates the event/phase/ball enums, and appends only on success. This replaces hand-rolling the full `jq` object on every append.
 
 Opening a loop:
 
-```bash
-bash journal-append.sh <journal-path> --init --role <downstream|upstream> \
+```text
+<journal-path> --init --role <downstream|upstream> \
   --counterpart-id <id> --counterpart-path <path> --link-type <pnpm-overrides|file> \
   [--ball <ours|theirs>] [--note <text>] [--owner <token>]
 ```
 
-`--init` derives the opening `ball` from `--role` per the phase table (`requested` → upstream's ball): a downstream repo gets `ball: theirs`, an upstream repo gets `ball: ours`. That default assumes round 1's `request` mail has already been sent; a loop opened before it exists (e.g. from a pre-filed issue, so the downstream still owes the opening mail) passes an explicit `--ball` on both sides' `--init` appends instead of correcting immediately afterward (see `--init` step 6 in `SKILL.md`). A downstream init writes `packages: []`, `packagesDerived: false`, and `nativeRebuilds: []`; an upstream init omits all three fields entirely, per the upstream-side snapshot shape below.
+`--init` derives the opening `ball` from `--role` per the phase table (`requested` → upstream's ball): a downstream repo gets `ball: theirs`, an upstream repo gets `ball: ours`. That default assumes round 1's `request` mail has already been sent; a loop opened before it exists (e.g. from a pre-filed issue, so the downstream still owes the opening mail) passes an explicit `--ball` on both sides' `--init` appends instead of correcting immediately afterward (see [`--init`](init.md) step 6). A downstream init writes `packages: []`, `packagesDerived: false`, and `nativeRebuilds: []`; an upstream init omits all three fields entirely, per the upstream-side snapshot shape below.
 
 Every later append:
 
-```bash
-bash journal-append.sh <journal-path> --event <event> \
+```text
+<journal-path> --event <event> \
   [--phase <p>] [--ball <b>] [--round <n>] \
   [--mail-in <path>] [--mail-out <path>] [--note <text>] [--pr <repo#num>] \
   [--packages-derived true|false] [--owner <token>] \
@@ -103,8 +103,8 @@ bash journal-append.sh <journal-path> --event <event> \
 
 `--package` (repeatable) and `--clear-packages` write the `packages` array on a later append, so a loop that opens link-lazy — `linkType` decided later, `packages: []`, `packagesDerived: false` — can record its real closure at the moment it installs one, instead of choosing between a false `packagesDerived: true` over an empty array and burying the authoritative list in `note` prose where no reader can consume it (savvy-web/systems#508):
 
-```bash
-bash journal-append.sh <journal-path> --event phase-change --phase adopting --ball ours \
+```text
+<journal-path> --event phase-change --phase adopting --ball ours \
   --package '@effected/templates=file:../../spencerbeggs/effected/packages/templates/dist/prod/npm/pkg' \
   --package '@effected/github=file:../../spencerbeggs/effected/packages/github/dist/prod/npm/pkg' \
   --packages-derived true
@@ -118,6 +118,6 @@ Rules, all enforced:
 - **Not valid with `--init`.** A new loop always opens with `packages: []`; a closure derived at init time is recorded by the follow-up append, same as one derived mid-round.
 - `--clear-packages` is what `--exit`'s terminal `unlinked` snapshot uses to state the tree is unlinked explicitly, rather than leaving the last live closure standing in the final line.
 
-Deriving the closure is unchanged and still `SKILL.md` `--init` step 3's job — from the counterpart's BUILT manifest, never its source manifest. These flags record a derivation; they do not perform one.
+Deriving the closure is unchanged and still [`--init`](init.md) step 3's job — from the counterpart's BUILT manifest, never its source manifest. These flags record a derivation; they do not perform one.
 
 Only the flags you pass change; every other field (including `counterpart`, `packages`, `linkType`, `nativeRebuilds`, `role`) carries forward unchanged from the last valid line, walking back past a corrupt tail the same way the guard/monitor readers do. `role` is fixed for a loop — the script refuses `--role` outside `--init`; append a `correction` event instead. An owner-token mismatch against the last writer warns (savvy-web/systems#334) rather than rejecting. Nothing is appended unless the composed line validates — a rejected input leaves the journal file byte-identical.

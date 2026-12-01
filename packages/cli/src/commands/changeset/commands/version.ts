@@ -75,14 +75,13 @@ export function runVersion(dryRun: boolean) {
 			yield* Report.print([Report.ok("No pending changesets")]);
 			return;
 		}
-		const remaining: Block[] = [];
-		if (!engineReported) {
-			remaining.push(
+		const remaining = Doc.concat(
+			!engineReported && [
 				...releaseBlocks(result.releases, false),
 				Report.detail(`Touched ${result.touchedFiles.length} file(s)`),
-			);
-		}
-		if (!versionFilesReported) remaining.push(...versionFileBlocks(result.versionFileUpdates, false));
+			],
+			!versionFilesReported && versionFileBlocks(result.versionFileUpdates, false),
+		);
 		if (remaining.length > 0) yield* Report.print(remaining);
 	});
 }

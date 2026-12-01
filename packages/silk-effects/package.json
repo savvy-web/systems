@@ -55,13 +55,13 @@
 		"@effected/npm": "catalog:effected",
 		"@effected/templates": "catalog:effected",
 		"@effected/workspaces": "catalog:effected",
-		"@types/node": "catalog:effected:build",
+		"@types/node": "catalog:effected",
 		"@types/shell-quote": "^1.7.5",
 		"effect": "catalog:effected",
 		"fast-check": "^4.11.0",
-		"tsx": "catalog:effected:build",
-		"typescript": "catalog:effected:build",
-		"vitest": "^5.1.0"
+		"tsx": "catalog:effected",
+		"typescript": "catalog:effected",
+		"vitest": "catalog:vitest"
 	},
 	"peerDependencies": {
 		"@effected/changesets": "catalog:effected:peers",

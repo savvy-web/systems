@@ -23,7 +23,6 @@
  */
 
 import { resolve } from "node:path";
-import type { Block } from "@effected/cli-kit";
 import { CliExit, Doc } from "@effected/cli-kit";
 import { Changesets } from "@savvy-web/silk-effects";
 import { Effect } from "effect";
@@ -93,25 +92,26 @@ export function changesetCheckSection(dir: string): Effect.Effect<CheckSection, 
 		}
 
 		const cwd = resolve();
-		const blocks: Block[] = [];
-		for (const [file, fileMessages] of byFile) {
-			const display = DisplayPath.under(cwd, file);
-			blocks.push(
-				Doc.section(Doc.file(display), [
-					Doc.table(
-						FINDING_COLUMNS,
-						fileMessages.map((msg) => [`${msg.line}:${msg.column}`, msg.rule, msg.message]),
+		const blocks = Doc.concat(
+			...Array.from(byFile, ([file, fileMessages]) => {
+				const display = DisplayPath.under(cwd, file);
+				return [
+					Doc.section(Doc.file(display), [
+						Doc.table(
+							FINDING_COLUMNS,
+							fileMessages.map((msg) => [`${msg.line}:${msg.column}`, msg.rule, msg.message]),
+						),
+					]),
+					...fileMessages.map((msg) =>
+						Doc.annotation(
+							{ level: "error", file: display, line: msg.line, col: msg.column, title: msg.rule },
+							msg.message,
+						),
 					),
-				]),
-				...fileMessages.map((msg) =>
-					Doc.annotation(
-						{ level: "error", file: display, line: msg.line, col: msg.column, title: msg.rule },
-						msg.message,
-					),
-				),
-			);
-		}
-		blocks.push(Report.fail(`${byFile.size} file(s) with errors, ${messages.length} error(s) found`));
+				];
+			}),
+			Report.fail(`${byFile.size} file(s) with errors, ${messages.length} error(s) found`),
+		);
 		return { title: SECTION_TITLE, blocks, verdict: "failure", fixedByInit: false };
 	});
 }

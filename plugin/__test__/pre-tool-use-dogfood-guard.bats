@@ -26,7 +26,7 @@ HOOK="hooks/pre-tool-use/dogfood-guard.sh"
 # matcher), so run_hook needs --matcher to pick one. _guard_run picks the entry
 # the host would fire for the fixture's tool_name; a tool neither entry matches
 # (the non-Bash, non-MCP case) uses the Bash entry, as both carry the same env.
-GUARD_MATCHER_MCP='mcp__(gk|gitkraken|GitKraken)__.*|mcp__github(-[^_].*)?__.*'
+GUARD_MATCHER_MCP='mcp__(plugin_.+_)?(gk|gitkraken|GitKraken)__.*|mcp__(plugin_.+_)?github(-[^_].*)?__.*'
 _guard_run() {
 	local fixture="$1" tool
 	shift
@@ -552,6 +552,84 @@ append_raw() {
 	[ "$status" -eq 0 ]
 	[ "$(_decision "$output")" = "deny" ]
 	[[ "$(_reason "$output")" == *"install"* ]]
+	done
+}
+
+@test "file: override present: plugin-namespaced GitKraken MCP git_push denied" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	local project
+	project="$(init_push_repo)"
+	git -C "$project" checkout -b feat/thing >/dev/null 2>&1
+	write_override "$project"
+	local env_file
+	env_file="$(envelope_with_cwd "${FIXTURES_DIR}/pretooluse.mcp-plugin-gitkraken-push.json" "$project")"
+	_guard_run "${env_file}"
+	[ "$status" -eq 0 ]
+	[ "$(_decision "$output")" = "deny" ]
+	[[ "$(_reason "$output")" == *"install"* ]]
+	done
+}
+
+@test "file: override present: plugin-namespaced GitHub MCP push_files denied" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	local project
+	project="$(init_push_repo)"
+	git -C "$project" checkout -b feat/thing >/dev/null 2>&1
+	write_override "$project"
+	local env_file
+	env_file="$(envelope_with_cwd "${FIXTURES_DIR}/pretooluse.mcp-plugin-github-push-files.json" "$project")"
+	_guard_run "${env_file}"
+	[ "$status" -eq 0 ]
+	[ "$(_decision "$output")" = "deny" ]
+	[[ "$(_reason "$output")" == *"install"* ]]
+	done
+}
+
+@test "file: override present: unprefixed GitKraken MCP git_push denied" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	local project
+	project="$(init_push_repo)"
+	git -C "$project" checkout -b feat/thing >/dev/null 2>&1
+	write_override "$project"
+	local env_file
+	env_file="$(envelope_with_cwd "${FIXTURES_DIR}/pretooluse.mcp-gitkraken-push.json" "$project")"
+	_guard_run "${env_file}"
+	[ "$status" -eq 0 ]
+	[ "$(_decision "$output")" = "deny" ]
+	[[ "$(_reason "$output")" == *"install"* ]]
+	done
+}
+
+@test "file: override present: another plugin's server with a git_push op is not this guard's business" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	local project
+	project="$(init_push_repo)"
+	git -C "$project" checkout -b feat/thing >/dev/null 2>&1
+	write_override "$project"
+	local env_file
+	env_file="$(envelope_with_cwd "${FIXTURES_DIR}/pretooluse.mcp-plugin-other-server.json" "$project")"
+	_guard_run "${env_file}"
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+	done
+}
+
+@test "file: override present: plugin-namespaced GitKraken MCP read op: silent no-op" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	local project
+	project="$(init_push_repo)"
+	git -C "$project" checkout -b feat/thing >/dev/null 2>&1
+	write_override "$project"
+	local env_file
+	env_file="$(envelope_with_cwd "${FIXTURES_DIR}/pretooluse.mcp-plugin-gitkraken-read.json" "$project")"
+	_guard_run "${env_file}"
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
 	done
 }
 

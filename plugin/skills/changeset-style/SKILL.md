@@ -1,15 +1,9 @@
 ---
 name: changeset-style
-description: >
-  The complete @savvy-web/changesets style and format specification — YAML
-  frontmatter, the 13 valid section headings, structural rules CSH001–CSH005,
-  content depth tiers, and worked examples. Auto-loads when reading any
-  .changeset/*.md file and is user-invokable on demand via /silk:changeset-style.
-when_to_use: >
-  "what's the changeset format", "how do I write a changeset", "valid section
-  headings", "changeset rules", "what categories can I use", "CSH001", "CSH002",
-  "CSH003", "CSH004", "CSH005", "show me the changeset style guide", "what
-  does a good changeset look like"
+description: >-
+  Use when writing, editing or reviewing a .changeset/*.md file: the
+  frontmatter, the 13 valid section headings, rules CSH001 to CSH005, the
+  dependency table and how much detail a release note needs.
 paths:
   - ".changeset/*.md"
   - "**/.changeset/*.md"
@@ -29,14 +23,17 @@ Every changeset file begins with YAML frontmatter declaring which packages are a
 ---
 ```
 
-Multiple packages are listed as separate lines when a change affects several:
+One file names one package. `@changesets/cli` accepts several packages in one frontmatter, but this convention does not: when a change affects two packages, write two files, each with its own body. A package may have several files.
 
-```yaml
----
-"@savvy-web/package-a": minor
-"@savvy-web/package-b": patch
----
-```
+## Check what exists first
+
+Before you create a changeset file:
+
+- List the `.md` files in `.changeset/`, leaving out `README.md`, and read each one's frontmatter.
+- If a file already covers the same package and bump type, do not write a second. Run `{{skill changeset}} --create`: its reconcile pass updates the existing file in place.
+- Write a new file only when the package or bump type is not yet represented, or the change is distinct enough to read as its own entry.
+
+When you list or review pending changesets, give the total, and name each package that appears in more than one file with its bump types. Those are candidates for `{{skill changeset}} --squash`.
 
 ## Bump Type Guidelines
 
@@ -160,43 +157,38 @@ Corrects Markdown link syntax for PR references. Changes `[(#42)](url)` to `[#42
 
 ```markdown
 ---
-"@savvy-web/rslib-builder": minor
+"@savvy-web/cli": minor
 ---
 
 ## Features
 
-* `RSPressPluginBuilder.create()` — zero-config builder for RSPress plugins with plugin + optional runtime bundles
-* Runtime auto-detection from `src/runtime/index.tsx`
-* `tsconfigPreset` option on DtsPlugin for custom tsconfig preset selection
+* `savvy repos status --drift` reports each vendored repo whose checkout no longer matches its pin
+* `savvy repos restore` repairs a drifted checkout
+* `--json` on both commands for structured output
 
 ## Bug Fixes
 
-* BannerPlugin CSS injection scoped to JS files via `include: /index\.js$/`
-* Runtime DTS no longer cross-contaminates with plugin DTS in dual-lib builds
+* `savvy repos remove` no longer leaves an orphaned section in the local git config
+* `savvy changeset check` reports a missing base branch with the branch name
 ```
 
 ### Rich Tier
 
 ```markdown
 ---
-"@savvy-web/shared": minor
+"@savvy-web/silk-effects": major
 ---
-
-## Features
-
-### Hybrid Transformation Pipeline
-
-Replaces custom dependency resolution with `@pnpm/exportable-manifest` while maintaining RSLib-specific transformations.
-
-**Architecture:**
-
-* Stage 1: Apply pnpm transformations (resolve catalog: and workspace: references)
-* Stage 2: Apply RSLib transformations (path updates, field cleanup, type generation)
-* Development mode: Preserves catalog: and workspace: references for local development
-* Production mode: Complete transformation for npm/jsr publishing
 
 ## Breaking Changes
 
-* Removed unused `transformer` option from `PackageJsonTransformPlugin`
-* Plugin API remains backward compatible for existing usage
+### `Changesets.DepsRegen` writes stable file names
+
+A regenerated dependency changeset is now named for its package, `<scope>-<name>-deps.md`, and a second run overwrites it in place.
+
+**Migration:** code that globbed for the old random file names must read the stable one. Delete any leftover random-named dependency changeset by hand, or run the regeneration once: it removes them.
+
+## Features
+
+* A regeneration that changes nothing writes nothing, so it produces no file churn
+* A file that predates the branch is never overwritten: the write goes to the first free `-deps-2.md` sibling
 ```

@@ -48,13 +48,12 @@ jobs:
           upgrade-runtime-node: "^26.0.0"
           config-dependencies: |
             @effected/pnpm-plugin-effected
+            @vitest-agent/pnpm-plugin-vitest-agent
+            @tsdoctor/pnpm-plugin-tsdoctor
           dependencies: |
             @changesets/*
-            @effected/*
             @manypkg/*
-            @vitest-agent/*
             @okfit/*
-            @tsdoctor/*
             jiti
             jju
             picocolors

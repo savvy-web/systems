@@ -109,13 +109,17 @@ export const runReposStatus = (cwd: string, json: boolean, drift = false) =>
 			yield* CliFormat.printJson(payload);
 			return;
 		}
-		const blocks: Array<Block> = [
-			report.repos.length > 0 ? ReposStatusView.repos(report.repos) : Report.skip("the manifest lists no repos"),
-		];
-		if (driftReport !== undefined && driftReport.drifts.length > 0) {
-			blocks.push(Report.line(""), Report.heading("drift"), ReposStatusView.drifts(driftReport.drifts));
-		}
-		yield* Report.print(blocks);
+		yield* Report.print(
+			Doc.concat(
+				report.repos.length > 0 ? ReposStatusView.repos(report.repos) : Report.skip("the manifest lists no repos"),
+				driftReport !== undefined &&
+					driftReport.drifts.length > 0 && [
+						Report.line(""),
+						Report.heading("drift"),
+						ReposStatusView.drifts(driftReport.drifts),
+					],
+			),
+		);
 	}).pipe(
 		Effect.catchTag("ReposConfigError", (error): Effect.Effect<void, CommandError, CliExit | ReportEnv> => {
 			if (error.kind === "missing") {

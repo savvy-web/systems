@@ -5,81 +5,92 @@ import { PnpmConfigPlugin } from "rolldown-pnpm-config";
 const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 	name: "@savvy-web/pnpm-plugin-silk",
 	catalogs: {
-		docs: {
+		/**
+		 * The family catalog: every publishable `@savvy-web/*` package of this repository at its
+		 * next release version, consumed as `catalog:silk` (dependencies) and `catalog:silk:peers`
+		 * (peers). The root `pnpm catalog:sync` keeps it current; never edit a version by hand.
+		 *
+		 * `@savvy-web/pnpm-plugin-silk` is deliberately ABSENT and must stay absent. It is the
+		 * package this catalog ships inside: catalogue it, and every catalog rewrite bumps the
+		 * plugin, which invalidates the catalog, which writes another changeset — an infinite
+		 * release loop. The omission is the termination condition, not an oversight.
+		 */
+		silk: {
 			packages: {
-				"@rspress/core": {
-					range: "^2.1.5",
-					peer: "^2.1.0",
-					strategy: "lock-minor",
+				"@savvy-web/changelog": {
+					dependency: "^1.0.42",
+					peer: { value: "^1.0.0", strategy: "lock-minor" },
+					source: "workspace",
 				},
-				"@rspress/plugin-sitemap": {
-					range: "^2.1.5",
-					peer: "^2.1.5",
-					strategy: "lock",
+				"@savvy-web/cli": {
+					dependency: "^3.9.4",
+					peer: { value: "^3.9.0", strategy: "lock-minor" },
+					source: "workspace",
 				},
-				"rspress-plugin-mermaid": {
-					range: "^2.0.0",
-					peer: "^2.0.0",
-					strategy: "lock",
+				"@savvy-web/mcp": {
+					dependency: "^3.6.10",
+					peer: { value: "^3.6.0", strategy: "lock-minor" },
+					source: "workspace",
 				},
-				vite: {
-					range: "^8.4.0",
-					peer: "^8.4.0",
-					strategy: "lock-minor",
+				"@savvy-web/silk": {
+					dependency: "^5.1.12",
+					peer: { value: "^5.1.0", strategy: "lock-minor" },
+					source: "workspace",
 				},
-				vitepress: {
-					range: "^2.0.0-alpha.21",
-					peer: "^2.0.0-alpha.21",
-					strategy: "lock",
+				"@savvy-web/silk-core": {
+					dependency: "^0.7.1",
+					peer: { value: "^0.7.0", strategy: "lock-minor" },
+					source: "workspace",
+				},
+				"@savvy-web/silk-effects": {
+					dependency: "^14.0.3",
+					peer: { value: "^14.0.0", strategy: "lock-minor" },
+					source: "workspace",
+				},
+				"@savvy-web/templates": {
+					dependency: "^2.0.6",
+					peer: { value: "^2.0.0", strategy: "lock-minor" },
+					source: "workspace",
 				},
 			},
 		},
 		lint: {
 			packages: {
 				"@biomejs/biome": {
-					range: "2.6.9",
-					peer: "2.6.9",
-					strategy: "lock",
+					dependency: "2.6.9",
+					peer: { value: "2.6.9", strategy: "lock" },
 				},
 				"@changesets/cli": {
-					range: "^3.1.0",
-					peer: "^3.1.0",
-					strategy: "lock",
+					dependency: "^3.1.0",
+					peer: { value: "^3.1.0", strategy: "lock" },
 				},
 				"@commitlint/cli": {
-					range: "^21.2.4",
-					peer: "^21.2.4",
-					strategy: "lock",
+					dependency: "^21.3.0",
+					peer: { value: "^21.3.0", strategy: "lock" },
 				},
 				"@commitlint/config-conventional": {
-					range: "^21.2.4",
-					peer: "^21.2.4",
-					strategy: "lock",
+					dependency: "^21.3.0",
+					peer: { value: "^21.3.0", strategy: "lock" },
 				},
 				husky: {
-					range: "^9.1.7",
-					peer: "^9.1.7",
-					strategy: "lock",
+					dependency: "^9.1.7",
+					peer: { value: "^9.1.7", strategy: "lock" },
 				},
 				"lint-staged": {
-					range: "^17.6.2",
-					peer: "^17.6.2",
-					strategy: "lock",
+					dependency: "^17.6.3",
+					peer: { value: "^17.6.3", strategy: "lock" },
 				},
 				"markdownlint-cli2": {
-					range: "^0.24.2",
-					peer: "^0.24.2",
-					strategy: "lock",
+					dependency: "^0.24.2",
+					peer: { value: "^0.24.2", strategy: "lock" },
 				},
 				"markdownlint-cli2-formatter-codequality": {
-					range: "^0.0.8",
-					peer: "^0.0.8",
-					strategy: "lock",
+					dependency: "^0.0.8",
+					peer: { value: "^0.0.8", strategy: "lock" },
 				},
 				turbo: {
-					range: "^2.11.13",
-					peer: "^2.11.13",
-					strategy: "lock",
+					dependency: "^2.11.13",
+					peer: { value: "^2.11.13", strategy: "lock" },
 				},
 			},
 		},
@@ -94,7 +105,6 @@ const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 		"@tsdoctor/*",
 		"@vitest/*",
 		"@vitest-agent/*",
-		"@yarnpkg/*",
 		"oxc-parser",
 		"pluginfinity",
 		"pnpm",
@@ -108,9 +118,20 @@ const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 		"vitest-bats",
 		"yarn",
 	],
+	// What `rolldown-pnpm-config sync` owns: the `silk` catalog, kept at every publishable
+	// `@savvy-web/*` package's next release version. The plugin package itself is always left out,
+	// which is what lets the release loop terminate; `@savvy-web/ai-plugins` has no
+	// `publishConfig.access` and so is never a member. No breaking-floor pass: the family pins its
+	// siblings with `workspace:*`. `--local` compares the remaining served catalogs (`lint`,
+	// `lint:peers`) with the root pnpm-workspace.yaml.
+	sync: {
+		catalog: "silk",
+		members: { scope: "@savvy-web/*" },
+		commit: { scope: "pnpm-plugin-silk" },
+	},
 	local: {
 		minimumReleaseAgeExclude: {
-			value: ["@effected/pnpm-plugin-effected"],
+			value: ["@effected/pnpm-plugin-effected", "@vitest-agent/pnpm-plugin-vitest-agent"],
 			strategy: "merge",
 		},
 		peerDependencyRules: {
@@ -125,23 +146,15 @@ const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 				"vue>typescript": "^5.5.0 || ^6.0.0 || ^7.0.0 || ^7.1.0-beta",
 			},
 			ignoreMissing: [
-				"typescript",
-				"@types/node",
 				"@changesets/cli",
 				"@commitlint/cli",
 				"@commitlint/config-conventional",
-				"@types/bun",
-				"@vitest/coverage-istanbul",
-				"@vitest/coverage-v8",
 				"husky",
-				"@vitest/expect",
 				"lint-staged",
 				"markdownlint-cli2",
 				"markdownlint-cli2-formatter-codequality",
 				"tsx",
 				"turbo",
-				"vite",
-				"vitest",
 			],
 		},
 	},
@@ -165,15 +178,11 @@ const plugin: ReturnType<typeof PnpmConfigPlugin> = PnpmConfigPlugin({
 			// root, so it must be reachable there — unlike cli/mcp (removed;
 			// silk now carries their bins itself), this is a resolution need.
 			"@savvy-web/changelog",
-			"@types/bun",
-			"@vitest/coverage-istanbul",
-			"@vitest/coverage-v8",
 			"husky",
 			"lint-staged",
 			"markdownlint-cli2",
 			"markdownlint-cli2-formatter-codequality",
 			"turbo",
-			"vitest",
 		],
 	},
 	allowBuilds: {

@@ -1,9 +1,6 @@
 ---
 name: it2
-description: |
-  Orchestrating iTerm2 panes and windows for subagents with the raw it2 CLI — pinned split-direction semantics, a layout heuristic for matching pane geometry, grid recipes, badging, and the dismiss-and-close discipline for torn-down subagents. Use when asked to split panes for agents, arrange the terminal, run subagents in parallel panes, or manage iTerm2 windows. Self-contained: drives it2 directly, does not assume the it2-skills marketplace plugin is installed.
-when_to_use: |
-  "split panes for these agents", "arrange my terminal", "run these in parallel panes", "manage iTerm2 windows", "badge this pane", "lay out my terminal windows", "close idle agent panes", "spread agents across monitors", "give each subagent its own pane"
+description: Use when asked to split iTerm2 panes for subagents, arrange or badge terminal panes and windows, or close idle agent panes, with the it2 CLI.
 ---
 
 # it2 pane orchestration (`/silk:it2`)
@@ -91,12 +88,25 @@ dispatch at a glance — for example
 
 ## Dismiss-and-close discipline
 
-When a subagent is done and you do not intend to retask it, dismiss the
-dispatch, then close its pane — the two go together, never one without the
-other, and never "leave it idle just in case." `it2 session close
-<session-id>` (add `--force` to skip the confirmation prompt; it also
-accepts multiple session ids in one call). No orphaned panes and no idle
-agents left sitting in a split after the work that spawned them has ended.
+This is the SessionStart rule in full. Idle subagents and leftover panes make
+the session hard for the user to follow, and an idle subagent wastes tokens.
+The panes are yours to tidy: never leave the user to close them.
+
+1. **Decide when the subagent reports.** The moment a subagent reports,
+   decide whether you will retask it. If you will not, shut it down then,
+   not at the end of the session. "Leave it idle just in case" is not a
+   reason to keep one.
+2. **Close its pane once it has shut down.** Wait for the shutdown first, so
+   you do not cut off a subagent that is still writing its report.
+3. **Close the pane yourself when nothing will acknowledge.** A subagent
+   with no messaging tool cannot acknowledge a shutdown, and a subagent
+   whose launch failed never ran. Each still leaves a pane, and you close it.
+4. **Check before you end a turn.** No finished subagent is still running
+   and no orphaned pane is left. `it2 session list` shows the panes that are
+   open.
+
+`it2 session close <session-id>` closes a pane. Add `--force` to skip the
+confirmation prompt. It accepts several session ids in one call.
 
 ## When NOT to orchestrate
 

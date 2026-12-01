@@ -55,7 +55,7 @@
  */
 
 import { resolve } from "node:path";
-import type { Block } from "@effected/cli-kit";
+import type { Block, Document } from "@effected/cli-kit";
 import { CliExit, Doc } from "@effected/cli-kit";
 import { Changesets } from "@savvy-web/silk-effects";
 import { Console, Effect, Option } from "effect";
@@ -188,30 +188,28 @@ function runAndReport(plan: RegenPlan, service: Changesets.DepsRegenShape) {
 
 /** The closing document of a real run: whatever no step printed, then the totals. */
 function renderRunSummary(plan: RegenPlan, result: RegenResult, unreported: ReadonlyArray<Block>) {
-	const blocks: Block[] = [...unreported];
-	if (plan.toDelete.length === 0 && plan.toWrite.length === 0) {
-		blocks.push(Report.ok("No dependency changes to regenerate"));
-	} else {
-		const deleted = new Set(result.deleted);
-		const notRemoved = plan.toDelete.filter((entry) => !deleted.has(entry.file));
-		if (notRemoved.length > 0) {
-			blocks.push(
+	const nothingPlanned = plan.toDelete.length === 0 && plan.toWrite.length === 0;
+	const deleted = new Set(result.deleted);
+	const notRemoved = plan.toDelete.filter((entry) => !deleted.has(entry.file));
+	return Report.print(
+		Doc.concat(
+			unreported,
+			nothingPlanned && Report.ok("No dependency changes to regenerate"),
+			notRemoved.length > 0 && [
 				Report.skip(`${notRemoved.length} planned deletion(s) not removed (already gone or undeletable):`),
 				Doc.table(
 					DELETE_COLUMNS,
 					notRemoved.map((entry) => [entry.file, entry.package]),
 				),
-			);
-		}
-		if (result.written.length > 0 || result.deleted.length > 0) {
-			blocks.push(
+			],
+			!nothingPlanned &&
+				(result.written.length > 0 || result.deleted.length > 0) &&
 				Report.ok(
 					`Wrote ${result.written.length} fresh and deleted ${result.deleted.length} pure dependency changeset(s)`,
 				),
-			);
-		}
-	}
-	return Report.print([...blocks, ...mixedBlocks(plan)]);
+			mixedBlocks(plan),
+		),
+	);
 }
 
 /**
@@ -219,47 +217,39 @@ function renderRunSummary(plan: RegenPlan, result: RegenResult, unreported: Read
  * plan-phrased and carry no `✓`.
  */
 function renderDryRunPlan(plan: RegenPlan) {
-	const blocks: Block[] = [];
-	if (plan.toDelete.length === 0 && plan.toWrite.length === 0) {
-		blocks.push(Report.ok("No dependency changes to regenerate"));
-	} else {
-		if (plan.toDelete.length > 0) {
-			blocks.push(
+	return Report.print(
+		Doc.concat(
+			plan.toDelete.length === 0 && plan.toWrite.length === 0 && Report.ok("No dependency changes to regenerate"),
+			plan.toDelete.length > 0 &&
 				Doc.section(`Would delete ${plan.toDelete.length} pure dependency changeset(s):`, [
 					Doc.table(
 						DELETE_COLUMNS,
 						plan.toDelete.map((entry) => [entry.file, entry.package]),
 					),
 				]),
-			);
-		}
-		if (plan.toWrite.length > 0) {
-			blocks.push(
+			plan.toWrite.length > 0 &&
 				Doc.section(`Would write ${plan.toWrite.length} dependency changeset(s):`, [
 					Doc.table(
 						WRITE_COLUMNS,
 						plan.toWrite.map((entry) => [entry.file, entry.package, String(entry.diff.rows.length)]),
 					),
 				]),
-			);
-		}
-	}
-	return Report.print([...blocks, ...mixedBlocks(plan)]);
+			mixedBlocks(plan),
+		),
+	);
 }
 
 /** The skipped-mixed note both a dry and a real run close with. */
-function mixedBlocks(plan: RegenPlan): ReadonlyArray<Block> {
-	const blocks: Block[] = [];
-	if (plan.skippedMixed.length > 0) {
-		blocks.push(
+function mixedBlocks(plan: RegenPlan): Document {
+	return Doc.concat(
+		plan.skippedMixed.length > 0 && [
 			Report.line(""),
 			Report.skip(
 				`Skipped ${plan.skippedMixed.length} mixed changeset(s) (have Dependencies but also other content):`,
 				...plan.skippedMixed.map((file) => `~ ${file}`),
 			),
-		);
-	}
-	return blocks;
+		],
+	);
 }
 
 /* v8 ignore next 12 */
