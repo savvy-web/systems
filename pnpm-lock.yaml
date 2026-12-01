@@ -9,8 +9,8 @@ importers:
         specifier: 0.28.0
         version: 0.28.0
       '@vitest-agent/pnpm-plugin-vitest-agent':
-        specifier: 0.1.4
-        version: 0.1.4
+        specifier: 0.1.5
+        version: 0.1.5
     packageManagerDependencies:
       pnpm:
         specifier: 12.25.1
@@ -109,8 +109,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@vitest-agent/pnpm-plugin-vitest-agent@0.1.4':
-    resolution: {integrity: sha512-uaIaFLKH1Uklk0f3rhwiZ+z7TYMxCnCAc5UAAbT4Gpw5/GBANiNP4PPkb98xwCxMWckqjlByNG2lGCcwoW4sOw==}
+  '@vitest-agent/pnpm-plugin-vitest-agent@0.1.5':
+    resolution: {integrity: sha512-IV3XyQY9iwpkYKzc48oJBYAysWw3JNtpym+RhO/WHq7SBS0NmgRuSMmX6qU1Lvq9/6l5wR/KBl6fMqAdVVbpLQ==}
 
   pnpm@12.25.1:
     resolution: {integrity: sha512-psZ31wNNPXmvE28z2zPNbUEz1z+lZaBr1kqPCW0lN92HoI1o4Y/zd3cf9RwY4uwxvgO0RnDrGeJBiQ6uOu0Bag==}
@@ -169,7 +169,7 @@ snapshots:
   '@pnpm/exe.win32-x64@12.25.1':
     optional: true
 
-  '@vitest-agent/pnpm-plugin-vitest-agent@0.1.4': {}
+  '@vitest-agent/pnpm-plugin-vitest-agent@0.1.5': {}
 
   pnpm@12.25.1:
     optionalDependencies:
@@ -375,7 +375,7 @@ catalogs:
       version: 5.1.2
   vitest-agent:
     '@vitest-agent/plugin':
-      specifier: ^6.3.1
+      specifier: ^6.3.2
       version: 6.3.2
   vitest:peers:
     '@vitest/coverage-istanbul':
@@ -422,7 +422,7 @@ overrides:
   '@effected/*>@effect/vitest': 4.1.7
   '@effected/*>effect': 4.1.7
 
-pnpmfileChecksum: sha256-AoPZOXNwtbSTXnzvb2bNdX/oiloCCS8O2Y4bqaKnPM0=
+pnpmfileChecksum: sha256-H4uIGAHkvyrkgZ0mBjiuaSn7YqQ+y9jJyUV9ztSG1bI=
 
 importers:
 
@@ -2785,8 +2785,8 @@ packages:
   before-after-hook@4.0.0:
     resolution: {integrity: sha512-q6tR3RPqIB1pMiTRMFcZwuG5T8vwp+vUvEG0vuI6B+Rikh5BfPp2fQ82c925FOs+b0lcFQ8CFrL+KbilfZFhOQ==}
 
-  brace-expansion@5.1.0:
-    resolution: {integrity: sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg==}
+  brace-expansion@5.1.2:
+    resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
     engines: {node: 20 || >=22}
 
   braces@3.0.3:
@@ -5640,7 +5640,7 @@ snapshots:
 
   before-after-hook@4.0.0: {}
 
-  brace-expansion@5.1.0:
+  brace-expansion@5.1.2:
     dependencies:
       balanced-match: 4.0.4
 
@@ -6326,7 +6326,7 @@ snapshots:
 
   minimatch@10.2.3:
     dependencies:
-      brace-expansion: 5.1.0
+      brace-expansion: 5.1.2
 
   ms@2.1.3: {}
 

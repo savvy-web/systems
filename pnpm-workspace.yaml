@@ -36,7 +36,7 @@ catalogs:
     turbo: ^2.11.13
 configDependencies:
   "@effected/pnpm-plugin-effected": 0.28.0
-  "@vitest-agent/pnpm-plugin-vitest-agent": 0.1.4
+  "@vitest-agent/pnpm-plugin-vitest-agent": 0.1.5
 includeWorkspaceRoot: true
 linkWorkspacePackages: deep
 loglevel: info
