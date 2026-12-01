@@ -1,5 +1,35 @@
 # @savvy-web/pnpm-plugin-silk
 
+## 0.57.0
+
+### Breaking Changes
+
+#### The docs Catalog Is Removed
+
+- The `docs` and `docs:peers` catalogs are no longer served. A manifest that names `catalog:docs` or `catalog:docs:peers` fails to install. Write `@rspress/core`, its plugins and VitePress as plain ranges, and take Vite from `catalog:vitest` of `@vitest-agent/pnpm-plugin-vitest-agent`.
+- The plugin no longer hoists `vitest`, `@vitest/coverage-istanbul`, `@vitest/coverage-v8` or `@types/bun` to the workspace root, and no longer exempts `@yarnpkg/*` from `minimumReleaseAge`.
+
+### Features
+
+#### The silk Family Catalog
+
+- A new `silk` catalog serves every publishable Silk package (`@savvy-web/silk`, `cli`, `mcp`, `changelog`, `silk-effects`, `silk-core` and `templates`) at its current release version. Write `catalog:silk` for a dependency and `catalog:silk:peers` for a peer, whose range floors each package to its minor.
+- The catalog moves with every release of those packages, so one bump of this config dependency brings a consumer onto a set of Silk versions that were released together.
+
+### Maintenance
+
+- The `lint` catalog moves `@commitlint/cli` and `@commitlint/config-conventional` from `^21.2.4` to `^21.3.0`, and `lint-staged` from `^17.6.2` to `^17.6.3`.
+
+#### Updates 7 catalog:silk versions
+
+- `@savvy-web/changelog` ^1.0.42 -> ^1.0.43 (peer ^1.0.0)
+- `@savvy-web/cli` ^3.9.4 -> ^3.9.5 (peer ^3.9.0)
+- `@savvy-web/mcp` ^3.6.10 -> ^3.6.11 (peer ^3.6.0)
+- `@savvy-web/silk` ^5.1.12 -> ^5.1.13 (peer ^5.1.0)
+- `@savvy-web/silk-core` ^0.7.1 -> ^0.7.2 (peer ^0.7.0)
+- `@savvy-web/silk-effects` ^14.0.3 -> ^14.1.0 (peer ^14.1.0)
+- `@savvy-web/templates` ^2.0.6 -> ^2.0.7 (peer ^2.0.0)
+
 ## 0.56.0
 
 ### Breaking Changes

@@ -1,5 +1,13 @@
 # @savvy-web/templates
 
+## 2.0.7
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/package-json | dependency | updated | ^0.32.3 | ^0.33.3 |
+
 ## 2.0.6
 
 ### Dependencies

@@ -1,5 +1,29 @@
 # @savvy-web/silk-effects
 
+## 14.1.0
+
+### Breaking Changes
+
+#### BranchAnalyzer.layer Requires FileSystem and Path
+
+- `Changesets.BranchAnalyzer.layer` now requires `FileSystem` and `Path` as well as `ConfigInspector` and `ChildProcessSpawner`. Its type is `Layer<BranchAnalyzer, never, ConfigInspector | ChildProcessSpawner | FileSystem | Path>`. The `@effected/git` 0.37 `Git.layer` it composes resolves both services when it is built.
+- A program that provides `NodeServices.layer` under it already supplies all three and needs no change. One that provided only a `ChildProcessSpawner` layer no longer type-checks: provide `NodeServices.layer`, or add `FileSystem` and `Path` layers next to the spawner.
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/files | dependency | updated | 0.4.0 | 0.8.0 |
+| @effected/markdown | dependency | updated | 0.32.0 | 0.35.0 |
+| @effected/markdown-lint | dependency | updated | 0.3.2 | 0.3.5 |
+| @effected/package-json | dependency | updated | 0.32.3 | 0.33.3 |
+| @effected/toml | dependency | updated | 0.20.0 | 0.22.0 |
+| @effected/walker | dependency | updated | 0.32.0 | 0.33.0 |
+| @savvy-web/silk-core | dependency | updated | 0.7.1 | 0.7.2 |
+| @effected/changesets | peerDependency | updated | ^0.9.0 | ^0.13.0 |
+| @effected/git | peerDependency | updated | ^0.34.0 | ^0.37.0 |
+| @effected/templates | peerDependency | updated | ^0.20.0 | ^0.21.0 |
+
 ## 14.0.3
 
 ### Dependencies
