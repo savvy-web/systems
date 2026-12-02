@@ -1,5 +1,15 @@
 # @savvy-web/cli
 
+## 3.9.6
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/git | dependency | updated | 0.38.0 | 0.39.0 |
+| @effected/workspaces | dependency | updated | 0.49.8 | 0.49.9 |
+| @savvy-web/silk-effects | dependency | updated | 14.1.0 | 14.2.0 |
+
 ## 3.9.5
 
 ### Dependencies
