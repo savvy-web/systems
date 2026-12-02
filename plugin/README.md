@@ -26,7 +26,7 @@ Requires a repository that uses `@savvy-web/silk` (it provides the `savvy` and `
 
 ## What you get
 
-- **Skills.** Six you can run as commands: `/silk:changeset` (create, squash, list, preview and check changesets), `/silk:changeset-style`, `/silk:changeset-config`, `/silk:turbo`, `/silk:repos` (vendored reference repos) and `/silk:dogfood` (cross-repo dogfooding). Two the agent loads on its own, with no command: `commit-create` (the commit-message contract) and `pr-body` (pull-request descriptions).
+- **Skills.** Five you can run as commands: `/silk:changeset` (create, squash, list, preview and check changesets, and the `.changeset/config.json` reference), `/silk:changeset-style`, `/silk:turbo`, `/silk:repos` (vendored reference repos) and `/silk:dogfood` (cross-repo dogfooding). Two the agent loads on its own, with no command: `commit-create` (the commit-message contract) and `pr-body` (pull-request descriptions).
 - **Agents.** `changeset-manager` writes and reconciles changesets, and `turborepo` diagnoses Turborepo caching and task graphs.
 - **MCP tools.** The `savvy-mcp` server gives structured answers about the workspace: layout, Turborepo state, Biome diagnostics, changesets, dependency changesets and vendored repos.
 - **Biome language server.** Lint and format diagnostics on the files you edit.

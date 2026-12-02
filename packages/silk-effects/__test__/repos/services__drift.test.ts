@@ -915,3 +915,89 @@ describe("ReposDrift.check", () => {
 		}),
 	);
 });
+
+describe("ReposDrift.check — submodules outside the vendored root (#933)", () => {
+	/** A section a non-silk tool owns, shaped as `okfit bundles add` leaves it. */
+	const outsiderSection = (name: string, sectionPath: string = name): string =>
+		`[submodule "${name}"]\n\tpath = ${sectionPath}\n\turl = https://example.com/knowledge.git\n`;
+
+	const runCheck = (
+		root: string,
+		manifest: ReposManifestFile,
+		statuses: ReadonlyArray<ReturnType<typeof statusEntry>>,
+		options?: Parameters<typeof driftLayer>[2],
+	) =>
+		Effect.gen(function* () {
+			const drift = yield* ReposDrift;
+			return yield* drift.check(root);
+		}).pipe(Effect.provide(driftLayer(manifest, statuses, options)));
+
+	it.effect("reports no drift for a submodule mounted outside .repos/ beside a healthy vendored entry", () =>
+		Effect.gen(function* () {
+			const root = makeRoot();
+			writeFileSync(
+				join(root, ".gitmodules"),
+				`${healthyGitmodulesText()}${outsiderSection("shared", "bundles/shared")}`,
+			);
+			makeWorktree(root);
+
+			const report = yield* runCheck(root, healthyManifest(), [statusEntry(), statusEntry("bundles/shared")], {
+				// The outsider's own local registration is not ours either.
+				configEntries: [{ key: "submodule.shared.url", value: "https://example.com/knowledge.git" }],
+			});
+
+			expect(report.drifts).toEqual([]);
+			expect(report.clean).toBe(true);
+		}),
+	);
+
+	it.effect("reports no drift when the ONLY section is the outsider and the manifest is empty", () =>
+		Effect.gen(function* () {
+			const root = makeRoot();
+			writeFileSync(join(root, ".gitmodules"), outsiderSection("bundles/shared"));
+
+			const report = yield* runCheck(root, { repos: {} }, [statusEntry("bundles/shared")]);
+
+			expect(report.drifts).toEqual([]);
+			expect(report.clean).toBe(true);
+		}),
+	);
+
+	it.effect("control: a stray section UNDER .repos/ is still an orphan, and only it is reported", () =>
+		Effect.gen(function* () {
+			const root = makeRoot();
+			writeFileSync(
+				join(root, ".gitmodules"),
+				`${healthyGitmodulesText()}${outsiderSection("shared", "bundles/shared")}${outsiderSection(".repos/stray")}`,
+			);
+			makeWorktree(root);
+
+			const report = yield* runCheck(root, healthyManifest(), [statusEntry()]);
+
+			expect(report.clean).toBe(false);
+			expect(report.drifts.map((item) => [item.kind, item.name])).toEqual([["orphanGitmodulesEntry", ".repos/stray"]]);
+		}),
+	);
+
+	it.effect("a section named under .repos/ but pointing elsewhere is still reported", () =>
+		Effect.gen(function* () {
+			const root = makeRoot();
+			writeFileSync(join(root, ".gitmodules"), outsiderSection(".repos/odd", "bundles/odd"));
+
+			const report = yield* runCheck(root, { repos: {} }, []);
+
+			expect(report.drifts.map((item) => [item.kind, item.name])).toEqual([["orphanGitmodulesEntry", ".repos/odd"]]);
+		}),
+	);
+
+	it.effect("a path that climbs out of .repos/ is outside the root, not an orphan", () =>
+		Effect.gen(function* () {
+			const root = makeRoot();
+			writeFileSync(join(root, ".gitmodules"), outsiderSection("shared", ".repos/../bundles/shared"));
+
+			const report = yield* runCheck(root, { repos: {} }, []);
+
+			expect(report.clean).toBe(true);
+		}),
+	);
+});

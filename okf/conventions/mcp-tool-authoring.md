@@ -16,15 +16,15 @@ sources:
     resource: ../../packages/mcp/src/tools/repos-manage.ts
 generated:
   by: okfit/claude-code
-  at: 2026-11-02T21:02:43Z
+  at: 2026-12-02T19:08:42Z
 x-okfit-integrity:
   generated:
-    body: abe2cf53bd987fb6
+    body: cbcbe9e6a25e2f35
 ---
 
 # Shape and test a savvy-mcp tool
 
-Write one file per tool under `src/tools/`, exporting a `*Params` schema, a `*Result` schema, a `*Tool` value built with `Tool.make` (or `McpToolkit.unionTool`, below), and a `handle*` wire handler. Use `workspace_info` (`src/tools/workspace-info.ts`) as the reference shape for a new tool — every other tool copies it. Register a new tool by adding it to `src/toolkit.ts`'s `SilkToolkit` gathering and `ToolsLayer(cwd)`'s handler binding; never register a tool by hand in `server.ts`.[^mcp-tools]
+Write one file per tool under `src/tools/`, exporting a `*Params` schema, a `*Result` schema, a `*Tool` value built with `Tool.make` (or `McpToolkit.unionTool`, below), and a `handle*` wire handler. Use `workspace_info` (`src/tools/workspace-info.ts`) as the reference shape for a new tool — every other tool copies it. Register a new tool by adding it to `src/toolkit.ts`'s `SilkToolkit` gathering and `ToolsLayer(cwd, makeRuntime?)`'s handler binding; never register a tool by hand in `server.ts`. Wrap a workspace-bound handler in `guarded(cwd, runtimeFor, handler)` there, as every tool but `biome_check` is, so the call's `cwd` selects the workspace runtime and an omitted `cwd` outside a workspace fails with `cwdRequired`. A tool that needs no workspace and keeps its own containment check, as `biome_check` does, is wrapped in `guardedUnrooted(cwd, runtimeFor, handler)` instead, whose handler takes `(payload, root)`: the root to contain the run in. Give its `cwd` parameter the shared description: an absolute path in the project's workspace that selects the workspace, to pass when the server was not started in the project (GitHub Copilot starts it in the plugin root).[^mcp-tools]
 
 Use Effect Schema as the only schema language for a tool's parameters, its result and the shared `McpToolError` failure union — never zod, never a hand-written JSON Schema. Annotate every schema with `.annotate()` to carry identifiers and descriptions, since the framework derives the served JSON Schema from them. Embed a silk-effects `Schema.Struct` (or a union of them) unchanged as the result shape wherever possible — and wrap a union result in `@effected/mcp-kit`'s `ToolOutputSchema.objectRooted`, since core serves `outputSchema` only for an object-rooted schema and a bare union would ship none; every existing tool serves one — rather than defining a second MCP-only projection layer — `workspace_info`'s flat, non-recursive projection is the one deliberate exception, chosen to keep a recursive `Schema.suspend` off the wire and to keep output token-efficient.[^mcp-tools]
 

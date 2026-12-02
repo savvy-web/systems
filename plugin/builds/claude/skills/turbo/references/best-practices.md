@@ -63,6 +63,4 @@ a named turbo task, not a lifecycle shim.
 
 ## See also
 
-Env-hash correctness is at [environment](./environment.md). Dependency
-declaration rules live in the dependency-conventions standard, which is not
-bundled with this skill.
+Env-hash correctness is at [environment](./environment.md).

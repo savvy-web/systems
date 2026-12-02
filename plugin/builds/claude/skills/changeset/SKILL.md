@@ -1,11 +1,12 @@
 ---
 name: changeset
-description: "Use when a branch needs a changeset or the pending ones need work: create or reconcile changesets with the diff, squash them, validate them, preview the CHANGELOG or list what is pending for release."
+description: "Use when a branch needs a changeset or the pending ones need work: create, reconcile, squash, validate, preview or list them. Also when editing or explaining .changeset/config.json: versionFiles, additionalScopes, the changelog tuple."
 argument-hint: --create | --squash | --list | --preview | --check [mode flags]
 allowed-tools: Agent, mcp__plugin_silk_savvy-mcp__changeset_validate, mcp__plugin_silk_savvy-mcp__changeset_preview, mcp__plugin_silk_savvy-mcp__changeset_inspect, Bash(bash *changeset/scripts/list.sh*)
 ---
 
 # Changeset (router)
+
 
 The user invoked `/silk:changeset` with arguments: `$ARGUMENTS`
 
@@ -61,11 +62,11 @@ Call the `mcp__plugin_silk_savvy-mcp__changeset_validate` MCP tool. It returns t
 
 Present the diagnostics grouped by file: rule code, message, and location. If there are no violations, report that every changeset passed. If `.changeset/` has no pending files, report "nothing to validate."
 
-Do not attempt to validate changesets by hand as a fallback if the tool errors — report the error; the MCP tool is the source of truth and a hand-rolled check would diverge from the CLI's actual rules.
+Do not attempt to validate changesets by hand as a fallback if the tool errors — report the error; the MCP tool is the source of truth and a hand-rolled check would diverge from the CLI's actual rules. If the tool is not in your tool list, run the CLI check the [style guide](${CLAUDE_PLUGIN_ROOT}/skills/changeset-style/SKILL.md#structural-rules) names instead.
 
 ## --preview: render the CHANGELOG
 
-Call the `mcp__plugin_silk_savvy-mcp__changeset_preview` tool. Pass `cwd` only if you need to target a workspace other than the current directory. This is read-only; nothing is written.
+Call the `mcp__plugin_silk_savvy-mcp__changeset_preview` tool. Pass `cwd` to target a workspace other than the current directory. This is read-only; nothing is written.
 
 The tool runs the real changesets release engine against the pending `.changeset/` files in a throwaway directory and returns:
 
@@ -76,6 +77,14 @@ The tool runs the real changesets release engine against the pending `.changeset
 Read `releases[]` from `structuredContent` and present it as a "Version bumps" table (package, old version, new version), then each package's `changelogEntry` as its release notes — the tool no longer renders that transcript itself; `content[0].text` is just the same object serialized as JSON. If they ask for detail on a specific package, read that package's `changelogEntry` directly. If `releases` is empty, report "No pending changesets" and stop.
 
 > **Preview reflects the working tree.** Changeset files are not yet committed, so author and PR links won't resolve until release. `savvy changeset version` run at this same point has the identical gap, so content and ordering match what ships.
+
+## Deleting a changeset file
+
+When [deleting a changeset](references/delete.md) reaches its delete step, run:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/delete.sh" <filename>.md [<filename>.md ...]
+```
 
 ## --list: overview
 
@@ -117,6 +126,7 @@ With no leading `--create`, `--squash`, `--check`, `--preview` or `--list`, incl
 | "what's pending", "list changesets", "what's queued for release" | `--list` |
 | "squash, combine or merge changesets", "too many changesets" | `--squash` |
 | "I need a changeset", "reconcile with the diff", "delete the stale changeset", "regenerate the dependency changesets", everything else | `--create`, the default |
+| "add a versionFiles entry", "what does this config.json field do" | No mode: read [.changeset/config.json](references/config.md) and answer or edit from it |
 | "which package owns this file", "what is this package's release surface" | No mode: call `mcp__plugin_silk_savvy-mcp__changeset_inspect` yourself, as [inspecting the config and the branch diff](references/inspect.md) says |
 
 ## Reference pages
@@ -130,5 +140,6 @@ The `changeset-manager` agent works from these. Read one yourself only for the c
 | [Updating a changeset](references/update.md) | You edit one existing changeset by hand, without the agent |
 | [Deleting a changeset](references/delete.md) | You remove a changeset by hand, without the agent |
 | [Merging changesets](references/merge.md) | You combine two changesets by hand, without the agent |
+| [.changeset/config.json](references/config.md) | You edit or explain `.changeset/config.json`: the changelog tuple, `versionFiles`, `additionalScopes`, or which fields are Silk's |
 
-The format of a changeset file is the `changeset-style` skill. The fields of `.changeset/config.json` are the `changeset-config` skill.
+The format of a changeset file is in [changeset-style](${CLAUDE_PLUGIN_ROOT}/skills/changeset-style/SKILL.md).

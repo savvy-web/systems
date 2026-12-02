@@ -1,9 +1,10 @@
 #!/usr/bin/env bats
 # __test__/session-start-orientation.bats
 #
-# Coverage for hooks/session-start/orientation.sh: on every session start, emit
-# SessionStart additionalContext with the <silk_capabilities> surface (MCP
-# tool, agent, and skill indexes).
+# Coverage for hooks/session-start/orientation.sh, the plugin's one
+# session-start injection: on every source, one <silk_capabilities> block (what
+# the plugin adds, the active guards). The fresh-session part (the code-quality
+# contract and the commit CLI side-effect) is session-start-orientation-startup.bats.
 #
 # The hook no longer produces any session state. The SILK_* session variables
 # are declared in pluginfinity.config.ts (`env`) and resolved by the generated
@@ -32,69 +33,47 @@ silk_file_setup() {
 	expect_event_name SessionStart
 	local ctx
 	ctx="$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext)' <<< "$output")"
-	[[ "$ctx" == *"silk_capabilities"* ]]
-	[[ "$ctx" == *"workspace_info"* ]]
+	# One block, the plugin's only session-start injection (D11).
+	[ "$(grep -c '<silk_capabilities>' <<<"$ctx")" -eq 1 ]
 	[[ "$ctx" == *"biome_check"* ]]
-	[[ "$ctx" == *"changeset_inspect"* ]]
-	# The skills listing fits its budget now, so the hook lists no skills.
 	# commit-create and pr-body are not slash commands (user-invocable: false):
 	# the text names them as skills to load, never as /silk:... commands.
 	[[ "$ctx" != *"<skills>"* ]]
 	[[ "$ctx" != *"/silk:commit-create"* ]]
 	[[ "$ctx" != *"/silk:pr-body"* ]]
-	[[ "$ctx" != *"/silk:changeset-style"* ]]
 	[[ "$ctx" == *"load the commit-create skill"* ]]
 	[[ "$ctx" == *"load the pr-body skill"* ]]
-	# All ten tools are named once; their descriptions stay on the tools.
-	local tool
-	for tool in workspace_info turbo_inspect biome_check changeset_inspect changeset_validate \
-		changeset_preview changeset_deps_detect changeset_deps_regen repos_inspect repos_manage; do
-		[[ "$ctx" == *"$tool"* ]]
-	done
-	[[ "$ctx" != *"layout, package names, publish/version state"* ]]
-	# The whole block stays small: it re-fires on every resume and compact.
-	# The cap moved from 2600 to 2800 when the owner asked for the <subagents>
-	# block (model and effort, pruning) on every start; it measures 2729 on
-	# Claude Code and 2743 on Copilot, so new text still has to earn its place.
-	[ "${#ctx}" -lt 2800 ]
-	# The subagent-pruning rule goes out on every host and every terminal: an
-	# idle subagent clutters the session and burns tokens with or without
-	# iTerm2. It carries both of the owner's reasons, the moment to decide, and
-	# the end-of-turn check. The pane half belongs to the <terminal> block, so
-	# without iTerm2 the text says nothing about panes.
-	# The same block opens with the delegation default: match the model and
-	# effort to the task (a plain default with its two cases, not a MUST).
-	[[ "$ctx" == *$'</biome>\n\n<subagents>\nGive each subagent the model and effort its task needs, where you can set'* ]]
-	[[ "$ctx" == *"Sonnet at medium effort is often enough for development from a"* ]]
-	[[ "$ctx" == *"use a higher model such as Opus for reviews and for harder"* ]]
-	[[ "$ctx" == *$'loosely defined problems.\n\nYou MUST prune the subagents you spawn'* ]]
-	[[ "$ctx" == *"hard for"* ]]
-	[[ "$ctx" == *"the user to follow and waste tokens"* ]]
-	[[ "$ctx" == *"The moment a subagent reports, decide"* ]]
-	[[ "$ctx" == *"If not, shut it down then, not at the end of the"* ]]
-	[[ "$ctx" == *"Before you end a turn, check that no finished subagent"* ]]
+	[[ "$ctx" == *"earlier PRs are no template"* ]]
+	# Every guard the plugin runs is named, the env-file guard included.
+	[[ "$ctx" == *".env, .envrc and .dev.vars"* ]]
+	[[ "$ctx" == *"writes"*".repos/**"* ]]
+	# The Biome claim says what the guard catches, not "every route".
+	[[ "$ctx" != *"any route"* ]]
+	[[ "$ctx" == *"denies the direct Biome commands it"* ]]
+	# No tier-1 shouting in the every-source block.
+	[[ "$ctx" != *"MUST"* ]]
+	[[ "$ctx" != *"EXTREMELY_IMPORTANT"* ]]
+	# Pruning stays, the generic model-choice advice is gone.
+	[[ "$ctx" == *"Shut down a subagent you spawned once it has reported"* ]]
+	[[ "$ctx" != *"Sonnet"* ]]
 	[[ "$ctx" != *"pane"* ]]
-	# Builds belong to the effected kit's plugin now: the build and tsdoc
-	# skills, the tsdoctor agent and the tsdoc-diagnostics monitor are gone.
-	[[ "$ctx" == *"two domain agents"* ]]
-	[[ "$ctx" == *"changeset-manager, turborepo — scope"* ]]
+	# A resume or compact (no source here) gets no startup part.
+	[[ "$ctx" != *"code_quality_lint_rules"* ]]
+	# The whole block stays small: it re-fires on every resume and compact.
+	# It measured 2753 (Claude Code) and 2767 (Copilot) before D11 merged the
+	# two injections; now 1842 and 2089, the Copilot cwd note included.
+	[ "${#ctx}" -lt 2200 ]
+	[[ "$ctx" == *"changeset-manager and turborepo agents"* ]]
 	[[ "$ctx" != *"tsdoctor"* ]]
-	[[ "$ctx" != *"tsdoc-diagnostics"* ]]
-	[[ "$ctx" != *"/silk:build"* ]]
-	[[ "$ctx" != *"/silk:tsdoc"* ]]
 	[[ "$ctx" != *"issues.json"* ]]
-	# The MCP prefix is the host's own (hook_tool_prefix savvy-mcp); the monitors
-	# and the it2 skill are named only where the build ships them (hook_has),
-	# which is Claude Code only.
 	if [ "$SILK_TARGET" = claude ]; then
-		[[ "$ctx" == *'prefix="mcp__plugin_silk_savvy-mcp__"'* ]]
+		# The tool list goes out only as the Copilot cwd note.
+		[[ "$ctx" != *"workspace_info"* ]]
+		[[ "$ctx" != *"<mcp_cwd>"* ]]
 		[[ "$ctx" == *"dogfood-mail"* ]]
 		[[ "$ctx" == *"gitmodules-drift"* ]]
-		# The it2 skill is named only inside the <terminal> block, which this
-		# envelope (no iTerm2) does not get. The it2 tests below cover it.
 		[[ "$ctx" != *"it2"* ]]
 	else
-		[[ "$ctx" == *'prefix="savvy-mcp-"'* ]]
 		[[ "$ctx" != *"mcp__plugin_silk"* ]]
 		[[ "$ctx" != *"monitors"* ]]
 		[[ "$ctx" != *"it2"* ]]
@@ -125,12 +104,11 @@ silk_file_setup() {
 }
 
 # savvy-mcp cannot learn the project on Copilot: the server starts at the
-# plugin root, the client offers no roots, and no variable names the project
-# (pluginfinity's server_project_dir returns 1 there). Every tool takes an
-# optional cwd, so the Copilot orientation tells the model to always pass it.
-# On Claude Code the launcher reads CLAUDE_PROJECT_DIR, and the text must stay
-# byte-identical to plugins/silk: the tool index ends on the schema line.
-@test "savvy-mcp cwd: Copilot is told to always pass cwd; Claude text unchanged" {
+# plugin root, the client offers no roots, and no variable names the project.
+# Every tool takes an optional cwd, so the Copilot block tells the model to
+# pass it and names each tool, under the host's prefix. Claude Code gets
+# neither the note nor a tool list.
+@test "savvy-mcp cwd: Copilot is told to pass cwd to every tool; Claude gets no list" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
 	make_silk_project >/dev/null
@@ -138,23 +116,24 @@ silk_file_setup() {
 	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.orientation.json")"
 	silk_run "$HOOK" "${envelope}"
 	[ "$status" -eq 0 ]
-	local ctx
+	local ctx tool
 	ctx="$(_context)"
 	if [ "$SILK_TARGET" = copilot ]; then
-		[[ "$ctx" == *"ALWAYS pass cwd (the absolute path of the project root) to every savvy-mcp"* ]]
-		[[ "$ctx" == *$'cannot\n  find the project on its own'* ]]
-		[[ "$ctx" == *$'inspects the wrong tree.\n</mcp_tools>'* ]]
+		[[ "$ctx" == *"<mcp_cwd>"* ]]
+		[[ "$ctx" == *"Pass cwd, the absolute path of the project root, to every savvy-mcp tool"* ]]
+		[[ "$ctx" == *"(savvy-mcp-workspace_info,"* ]]
+		for tool in workspace_info turbo_inspect biome_check changeset_inspect changeset_validate \
+			changeset_preview changeset_deps_detect changeset_deps_regen repos_inspect repos_manage; do
+			[[ "$ctx" == *"$tool"* ]]
+		done
+		[[ "$ctx" == *"inspects the wrong tree."* ]]
 	else
-		[[ "$ctx" != *"ALWAYS pass cwd"* ]]
-		[[ "$ctx" == *$'repos_manage.\n</mcp_tools>'* ]]
+		[[ "$ctx" != *"Pass cwd"* ]]
+		[[ "$ctx" != *"repos_manage)"* ]]
 	fi
 	done
 }
 
-# The orientation describes a Silk workspace, so it goes out only in one: a
-# project whose root package.json depends on @savvy-web/silk, or that has it
-# installed. The plugin is enabled per user, not per project, and used to tell
-# every project it was a Silk Suite workspace.
 @test "a project that does not use @savvy-web/silk: silent" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
@@ -271,7 +250,7 @@ STUB
 	local ctx
 	ctx="$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext)' <<< "$output")"
 	# The pruning rule does not depend on the terminal: both hosts get it.
-	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
+	[[ "$ctx" == *"Shut down a subagent you spawned"* ]]
 	# The it2 skill ships to Claude Code only, so the block, and with it every
 	# word about panes, does too.
 	if [ "$SILK_TARGET" != claude ]; then
@@ -282,16 +261,13 @@ STUB
 	fi
 	[[ "$ctx" == *$'</subagents>\n\n<terminal>'* ]]
 	[[ "$ctx" == *$'</terminal>\n\n<active_hooks>'* ]]
-	[[ "$ctx" == *"Proactively orchestrate"* ]]
-	# The pane half: the main agent owns the panes, closes one once its
-	# subagent has shut down, closes the pane of a subagent that could not
-	# acknowledge or never launched, and checks before ending a turn.
-	[[ "$ctx" == *"You MUST keep the panes tidy yourself: never leave the user to close them."* ]]
-	[[ "$ctx" == *"Once a subagent has shut down, close its pane."* ]]
-	[[ "$ctx" == *"(it has no messaging tool), or whose launch failed,"* ]]
-	[[ "$ctx" == *"still leaves a pane, and you close it."* ]]
-	[[ "$ctx" == *"orphaned pane is left."* ]]
-	[[ "$ctx" == *"/silk:it2 has the commands."* ]]
+	[[ "$ctx" == *"split pane with a badge"* ]]
+	# The pane half: the main agent closes a pane once its subagent has shut
+	# down or failed to launch, and checks before ending a turn.
+	[[ "$ctx" == *"Close a pane once its subagent shuts down or fails to launch"* ]]
+	[[ "$ctx" == *"orphaned panes before you end a turn"* ]]
+	[[ "$ctx" == *"the it2 skill has the rules"* ]]
+	[[ "$ctx" != *"MUST"* ]]
 	done
 }
 
@@ -312,10 +288,10 @@ STUB
 	[ "$status" -eq 0 ]
 	local ctx
 	ctx="$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext)' <<< "$output")"
-	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
+	[[ "$ctx" == *"Shut down a subagent you spawned"* ]]
 	if [ "$SILK_TARGET" = claude ]; then
 		[[ "$ctx" == *"</terminal>"* ]]
-		[[ "$ctx" == *"close its pane"* ]]
+		[[ "$ctx" == *"Close a pane"* ]]
 	else
 		[[ "$ctx" != *"</terminal>"* ]]
 		[[ "$ctx" != *"pane"* ]]
@@ -338,9 +314,9 @@ STUB
 	# — the always-on skill index mentions "<terminal>" in prose (pointing at
 	# this gated block), so that substring alone is present in every case.
 	[[ "$ctx" != *"</terminal>"* ]]
-	[[ "$ctx" != *"Proactively orchestrate"* ]]
+	[[ "$ctx" != *"split pane"* ]]
 	# The pruning rule stays; only the pane half is gated on iTerm2.
-	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
+	[[ "$ctx" == *"Shut down a subagent you spawned"* ]]
 	[[ "$ctx" != *"pane"* ]]
 	[[ "$ctx" == *$'</subagents>\n\n<active_hooks>'* ]]
 	done
@@ -362,8 +338,8 @@ STUB
 	# — the always-on skill index mentions "<terminal>" in prose (pointing at
 	# this gated block), so that substring alone is present in every case.
 	[[ "$ctx" != *"</terminal>"* ]]
-	[[ "$ctx" != *"Proactively orchestrate"* ]]
-	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
+	[[ "$ctx" != *"split pane"* ]]
+	[[ "$ctx" == *"Shut down a subagent you spawned"* ]]
 	[[ "$ctx" != *"pane"* ]]
 	done
 }
@@ -386,8 +362,8 @@ STUB
 	# — the always-on skill index mentions "<terminal>" in prose (pointing at
 	# this gated block), so that substring alone is present in every case.
 	[[ "$ctx" != *"</terminal>"* ]]
-	[[ "$ctx" != *"Proactively orchestrate"* ]]
-	[[ "$ctx" == *"You MUST prune the subagents you spawn"* ]]
+	[[ "$ctx" != *"split pane"* ]]
+	[[ "$ctx" == *"Shut down a subagent you spawned"* ]]
 	[[ "$ctx" != *"pane"* ]]
 	done
 }

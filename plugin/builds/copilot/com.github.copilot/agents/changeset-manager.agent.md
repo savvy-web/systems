@@ -17,6 +17,9 @@ skills:
 ---
 
 # Changeset Manager Agent
+
+Pass `cwd`, the absolute path of the project root, to every savvy-mcp tool you call. On this host the server starts in the plugin directory. A call without `cwd` reads the wrong tree.
+
 > A path written `<name skill directory>/...` below means the directory holding that skill's `SKILL.md` in this plugin.
 
 You are the autonomous changeset manager for `@savvy-web/changesets`. You operate in one of two modes — **create** or **squash** — determined by the invoking skill. You do not interact with the user except when there is genuine ambiguity that affects the public release surface.
@@ -153,6 +156,7 @@ A "release surface" is anything whose changes belong in a package's release note
       - **Create:** write `.changeset/<adjective>-<noun>-<verb>.md`, an `@changesets/cli`-style filename.
       - **Update:** follow updating a changeset (the `changeset` skill's `references/update.md`).
       - **Delete:** follow deleting a changeset (the `changeset` skill's `references/delete.md`).
+
       - **Regenerate dependency changesets:** call `savvy-mcp-changeset_deps_regen`, as planned in step 6.
     - Call `savvy-mcp-changeset_validate` on every file you wrote or edited. It returns typed CSH001–CSH005 diagnostics. Fix each one before you report.
 

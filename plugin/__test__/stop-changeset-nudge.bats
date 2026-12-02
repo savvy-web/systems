@@ -13,6 +13,10 @@
 
 load common
 
+# Claude Code only: the Copilot build does not register this hook (D12):
+# its only answer is a systemMessage, which Copilot ignores. The last test pins that.
+SILK_TARGETS="claude"
+
 HOOK="hooks/stop/changeset-nudge.sh"
 
 silk_file_setup() {
@@ -213,4 +217,10 @@ _message() {
 	[ "$status" -eq 0 ]
 	[ "$output" = "{}" ]
 	done
+}
+
+@test "the Copilot build does not register stop/changeset-nudge.sh" {
+	run jq -e '[.. | strings | select(test("stop/changeset-nudge.sh"))] | length > 0' "$PLUGIN_DIR/builds/copilot/com.github.copilot/hooks/hooks.json"
+	[ "$status" -ne 0 ]
+	jq -e '[.. | strings | select(test("stop/changeset-nudge.sh"))] | length > 0' "$PLUGIN_DIR/builds/claude/hooks/hooks.json" >/dev/null
 }

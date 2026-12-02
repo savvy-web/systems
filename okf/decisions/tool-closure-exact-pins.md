@@ -40,13 +40,15 @@ x-okfit-integrity:
     body: 7856f50f5934561f
   verified:
     by: human:spencer
-    at: 2026-11-25T20:32:47Z
-    content: e632b7e042ddc798
+    at: 2026-12-02T17:44:26Z
+    content: 1b9875e4559c78b8
 verified:
   - by: human:spencer
     at: 2026-11-25T20:09:50Z
   - by: human:spencer
     at: 2026-11-25T20:32:47Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 ---
 
 # The savvy tool closure pins its kit and in-repo edges exactly

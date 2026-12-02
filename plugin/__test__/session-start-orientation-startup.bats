@@ -1,26 +1,24 @@
 #!/usr/bin/env bats
-# __test__/session-start-startup-only.bats
+# __test__/session-start-orientation-startup.bats
 #
-# Coverage for hooks/session-start/startup-only.sh (matcher: startup): run the
-# `savvy commit hook session-start` side-effect (stdout discarded) and emit the
-# Silk-system intro + code-quality orientation.
+# Coverage for the fresh-session part of hooks/session-start/orientation.sh
+# (source startup, or new on Copilot): run the `savvy commit hook
+# session-start` side-effect (stdout discarded) and append the code-quality
+# contract to the one <silk_capabilities> block. This used to be its own hook,
+# startup-only.sh, and its own injection (D11 merged the two).
 #
-# Project-dir resolution goes through the library's hook_project_dir — envelope
-# .cwd walked up to its .git first, then CLAUDE_PROJECT_DIR, then $PWD — the
-# same call orientation.sh makes, so the two SessionStart hooks agree on the
-# working tree. It never comes back empty.
+# Project-dir resolution goes through the library's hook_project_dir:
+# envelope .cwd walked up to its .git first, then CLAUDE_PROJECT_DIR, then $PWD.
 #
-# A MALFORMED body must still emit the code-quality context (it is unconditional
-# session orientation, not a decision about a tool call), so unlike every other
-# hook it does NOT call hook_require_input; the build's PLUGINFINITY_EVENT names
-# the event when the payload cannot.
+# A malformed body is read as {}: it has no source, so it gets the every-source
+# block without the startup part.
 #
 # The context-emitting path pins the runner to npm and stubs `npx` so the real
 # savvy CLI is never invoked.
 
 load common
 
-HOOK="hooks/session-start/startup-only.sh"
+HOOK="hooks/session-start/orientation.sh"
 
 silk_file_setup() {
 	common_setup
@@ -83,7 +81,7 @@ STUB
 	done
 }
 
-@test "the lint rules are tagged important, not EXTREMELY_IMPORTANT, and the text stays small" {
+@test "the lint rules are plain, not tier 1, and the one block stays small" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
 	make_silk_project >/dev/null
@@ -93,9 +91,14 @@ STUB
 	silk_run "$HOOK" "${envelope}"
 	[ "$status" -eq 0 ]
 	ctx="$(_context)"
-	[[ "$ctx" == *"<important>"* ]]
+	[[ "$ctx" == *"<code_quality_lint_rules>"* ]]
 	[[ "$ctx" != *"EXTREMELY_IMPORTANT"* ]]
-	[ "${#ctx}" -lt 3600 ]
+	[[ "$ctx" != *"MUST"* ]]
+	# The every-source block plus the startup part, in one injection.
+	[ "$(grep -c '<silk_capabilities>' <<<"$ctx")" -eq 1 ]
+	# 4760 on Claude Code and 4989 on Copilot; the two injections it replaced
+	# came to about 6300.
+	[ "${#ctx}" -lt 5200 ]
 	done
 }
 
@@ -140,7 +143,7 @@ STUB
 	expect_event_name SessionStart
 	local ctx
 	ctx="$(jq -r '(.hookSpecificOutput.additionalContext // .additionalContext)' <<< "$output")"
-	[[ "$ctx" == *"silk_system"* ]]
+	[[ "$ctx" == *"silk_capabilities"* ]]
 	[[ "$ctx" == *"useImportExtensions"* ]]
 	[[ "$ctx" == *"pre_commit_pipeline"* ]]
 	[[ "$ctx" == *"chmod -x"* ]]
@@ -283,7 +286,7 @@ STUB
 # plugins/silk emitted the code-quality context for a malformed body; that is
 # restored. The library reads the body as {}, and hook_event takes the event
 # from PLUGINFINITY_EVENT, which the build now sets on every entry of both hosts.
-@test "malformed body: still emits the code-quality context where the project is known" {
+@test "malformed body: the every-source block, no startup part, where the project is known" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
 	make_silk_project >/dev/null
@@ -294,8 +297,8 @@ STUB
 	# read leaves the hook at the plugin root, which is no Silk workspace.
 	if [ "$SILK_TARGET" = copilot ]; then assert_hook_noop; continue; fi
 	expect_event_name SessionStart
-	[[ "$(_context)" == *"silk_system"* ]]
-	[[ "$(_context)" == *"useImportExtensions"* ]]
+	[[ "$(_context)" == *"silk_capabilities"* ]]
+	[[ "$(_context)" != *"useImportExtensions"* ]]
 	done
 }
 
@@ -309,5 +312,32 @@ STUB
 	silk_run_stdin "$HOOK" 'not json at all'
 	[ "$status" -eq 0 ]
 	assert_hook_noop
+	done
+}
+
+# A CLI that hangs must not make the harness kill the hook: the watchdog kills
+# the side-effect (the runner's whole process group) and the block still goes out.
+@test "a hanging savvy side-effect is killed by the watchdog and the block is still emitted" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	force_npm_runner
+	use_stub_bin
+	write_stub npx <<'STUB'
+#!/usr/bin/env bash
+sleep 30
+STUB
+	export SILK_COMMIT_SESSION_START_TIMEOUT=1
+	local envelope ctx start elapsed
+	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.startup.json")"
+	start=$SECONDS
+	silk_run "$HOOK" "${envelope}"
+	elapsed=$((SECONDS - start))
+	unset SILK_COMMIT_SESSION_START_TIMEOUT
+	[ "$status" -eq 0 ]
+	[ "$elapsed" -lt 8 ]
+	ctx="$(_context)"
+	[[ "$ctx" == *"<silk_capabilities>"* ]]
+	[[ "$ctx" == *"<code_quality_lint_rules>"* ]]
 	done
 }

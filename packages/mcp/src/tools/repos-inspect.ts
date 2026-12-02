@@ -168,7 +168,12 @@ export const ReposInspectMode = Schema.Literals(["status", "config", "drift", "g
 /** Wire parameters for `repos_inspect`. */
 export const ReposInspectParams = Schema.Struct({
 	mode: ReposInspectMode,
-	cwd: Schema.optionalKey(Schema.String.annotate({ description: "Directory to resolve the workspace root from." })),
+	cwd: Schema.optionalKey(
+		Schema.String.annotate({
+			description:
+				"Absolute path of the project to act on: any directory in its workspace, usually the project root. Selects the workspace; pass it when the server was not started in your project (for example GitHub Copilot starts it in the plugin root). Omitted, the server's own project directory is used and a call fails if that is not a workspace.",
+		}),
+	),
 });
 export type ReposInspectParams = typeof ReposInspectParams.Type;
 

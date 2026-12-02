@@ -67,23 +67,27 @@ const unfiltered = (specs: ReadonlyArray<ToolHookSpec>) => specs.map(({ hook }) 
 //   and would start no process behind any rule. The file and MCP guards take
 //   none either: a guard must not depend on a filter Claude Code documents as
 //   best effort. fail-closed-guards.bats pins that.
-// - pre-tool-use/commit-bash.sh auto-allows safe commands, so it must see
-//   every Bash call.
+// - Both commit-bash.sh hooks act only on `git commit`, `gh pr create|edit`
+//   and commit.sh, in any segment of the command, and approve nothing, so they
+//   share one rule set (hooks/lib/silk/is-commit-related.sh is the filter).
 // - A path rule is rooted at `/` (`//**/…`), so it also matches a file in
 //   another worktree; a bare glob is read against the session's directory.
 // - A command or path that matches two of a script's rules starts the script
 //   twice, because Claude Code's handler dedupe keys on the `if`. A script
-//   under several rules is therefore safe to run twice: commit-bash.sh
-//   (PostToolUse) claims the tool call with silk_claim_call,
+//   under several rules is therefore safe to run twice: both commit-bash.sh
+//   hooks claim the tool call with silk_claim_call,
 //   biome-prefer-mcp.sh makes its once-per-session marker exclusively, and
 //   the rest only allow or validate.
 //
 // Hook processes per tool call on Claude Code, before and after: a plain Bash
-// call 7 to 5 (commit-bash.sh and the four guards), an Edit 4 to 2 (the two
+// call 7 to 4 (the four guards), an Edit 4 to 2 (the two
 // guards), a Read 2 to 1, a GitKraken or GitHub MCP call 3 to 3. Copilot is
 // unchanged. __test__/hook-prefilters.bats pins the rules and these counts.
 const PRE_TOOL_USE: ReadonlyArray<ToolHookSpec> = [
-	{ hook: { matcher: "Bash", script: "hooks/pre-tool-use/commit-bash.sh", timeout: 15 } },
+	{
+		hook: { matcher: "Bash", script: "hooks/pre-tool-use/commit-bash.sh", timeout: 15 },
+		prefilters: bashRules("*commit*", "*gh pr *"),
+	},
 	{
 		// Acts on `pnpm|npm|yarn|bun|turbo [run] <script>`; `*npm*` covers pnpm.
 		// A script named only inside a heredoc body is no longer reminded about.
@@ -127,8 +131,8 @@ const POST_TOOL_USE: ReadonlyArray<ToolHookSpec> = [
 		prefilters: pathRule(["Write", "Edit"], "//**/*.changeset/*.md"),
 	},
 	{
-		// Accepts `git commit`, `gh pr create|edit` and `bash …/commit.sh`, bare
-		// or behind `env VAR=…` (hooks/lib/silk/is-commit-related.sh).
+		// Accepts `git commit`, `gh pr create|edit` and `bash …/commit.sh` in any
+		// segment, behind `env` or `VAR=…` (hooks/lib/silk/is-commit-related.sh).
 		hook: { matcher: "Bash", script: "hooks/post-tool-use/commit-bash.sh", timeout: 15 },
 		prefilters: bashRules("*commit*", "*gh pr *"),
 	},
@@ -167,8 +171,9 @@ export default defineConfig({
 	},
 	hooks: {
 		SessionStart: [
-			{ script: "hooks/session-start/orientation.sh", timeout: 5 },
-			{ matcher: "startup", script: "hooks/session-start/startup-only.sh", timeout: 10 },
+			// One injection: the every-source block, plus the code-quality contract
+			// and the commit CLI side-effect on a fresh session (source startup/new).
+			{ script: "hooks/session-start/orientation.sh", timeout: 10 },
 			{ script: "hooks/session-start/repos-orientation.sh", timeout: 10 },
 		],
 		// Tool-event hooks and their `if` rules are declared above (PRE_TOOL_USE,
@@ -224,10 +229,16 @@ export default defineConfig({
 	// Copilot's hooks file has no `if`. Built from the base entries it would get
 	// one entry per rule and run each prefiltered script once per rule on every
 	// matcher hit, so these two events are listed for it unsplit.
+	//
+	// Two hooks would run there for nothing, so Copilot does not get them:
+	// biome-prefer-mcp answers only with PreToolUse context, which Copilot
+	// ignores, and the Stop changeset-nudge only with a systemMessage, which
+	// Copilot also ignores (the hook-output-ignored build notes).
 	copilot: {
 		hooks: {
-			PreToolUse: unfiltered(PRE_TOOL_USE),
+			PreToolUse: unfiltered(PRE_TOOL_USE).filter((hook) => hook.script !== "hooks/pre-tool-use/biome-prefer-mcp.sh"),
 			PostToolUse: unfiltered(POST_TOOL_USE),
+			Stop: [],
 		},
 	},
 });

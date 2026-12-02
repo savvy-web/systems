@@ -20,10 +20,7 @@ set -euo pipefail
 hook_require_input
 
 TOOL=$(hook_input tool_name)
-case "$TOOL" in
-	Write|Edit|NotebookEdit) ;;
-	*) exit 0 ;;
-esac
+silk_tool_is "$TOOL" Write Edit NotebookEdit || exit 0
 
 PATH_ARG=$(hook_input tool_input.file_path)
 [ -n "$PATH_ARG" ] || PATH_ARG=$(hook_input tool_input.notebook_path)
@@ -37,6 +34,12 @@ case "$PATH_ARG" in
 	/*) ABS="$PATH_ARG" ;;
 	*)  ABS="${PROJECT_DIR}/${PATH_ARG}" ;;
 esac
+# Fold `.`, `..` and doubled slashes on both sides, so
+# `<repo>/./.repos/x` and `<repo>/packages/../.repos/x` are `<repo>/.repos/x`.
+silk_normalize_path "$ABS"
+ABS="$_NORM"
+silk_normalize_path "$PROJECT_DIR"
+PROJECT_DIR="$_NORM"
 
 case "$ABS" in
 	"${PROJECT_DIR}/.repos/config.json") exit 0 ;;

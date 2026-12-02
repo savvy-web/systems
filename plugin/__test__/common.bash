@@ -254,7 +254,7 @@ make_project() {
 # nearest .git, else takes the cwd as given (pluginfinity round 2; round 1
 # discarded a non-git cwd, which is why the hook suites moved to this). Real
 # silk projects are git repositories, so the hook suites keep using it; the
-# non-git case has its own tests (commit-fs, startup-only, orientation).
+# non-git case has its own tests (commit-fs, orientation).
 make_repo_project() {
 	make_project >/dev/null
 	git -C "$CLAUDE_PROJECT_DIR" init -q -b main

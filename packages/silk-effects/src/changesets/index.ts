@@ -108,6 +108,7 @@ export type {
 	DepsRegenPlanError,
 	DepsRegenShape,
 	RegenDiffRow,
+	RegenMerge,
 	RegenPlan,
 	RegenResult,
 	RegenStep,
@@ -169,6 +170,7 @@ export {
 export {
 	CoexistingChangesetSchema,
 	RegenDiffRowSchema,
+	RegenMergeSchema,
 	RegenPlanSchema,
 	RegenResultSchema,
 } from "./schemas/deps-regen.js";

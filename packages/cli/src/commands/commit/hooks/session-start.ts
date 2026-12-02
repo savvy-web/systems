@@ -34,7 +34,7 @@ export const sessionStartCommand = Command.make("session-start", {}, () =>
 function buildSkillDirectiveBlock(): string {
 	return [
 		"Before you run git commit, gh pr create, gh pr edit, amend a commit, or compose",
-		"any commit message, you MUST invoke the commitlint:commit-create skill. It",
+		"any commit message, you MUST invoke the silk:commit-create skill. It",
 		"contains the complete type enum, tdd scope grammar, subject and body rules, DCO",
 		"signoff format, Closes trailer pattern, and signing guidance.",
 		"",

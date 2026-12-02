@@ -54,7 +54,7 @@ READ_OPS_FILE="${SILK_HOOK_LIB}/repos-git-read-ops.txt"
 hook_require_input
 
 TOOL=$(hook_input tool_name)
-[ "$TOOL" = "Bash" ] || exit 0
+silk_tool_is "$TOOL" Bash || exit 0
 
 COMMAND=$(hook_input tool_input.command)
 [ -z "$COMMAND" ] && exit 0
@@ -147,21 +147,9 @@ _REPOS_PROJECT="${_REPOS_PROJECT%%/.repos/*}"
 _REPOS_BASE=$(hook_input cwd)
 [[ "$_REPOS_BASE" == /* ]] || _REPOS_BASE="$_REPOS_PROJECT"
 
-# _repos_normalize <abs-path> -- fold ".", ".." and empty segments; sets _NORM.
-# String-based, not array-based, so an empty path is safe under `set -u`.
-_repos_normalize() {
-	local rest="$1" seg out=""
-	while [ -n "$rest" ]; do
-		seg="${rest%%/*}"
-		if [ "$seg" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
-		case "$seg" in
-			"" | .) ;;
-			..) out="${out%/*}" ;;
-			*) out="$out/$seg" ;;
-		esac
-	done
-	_NORM="${out:-/}"
-}
+# _repos_normalize <abs-path> -- fold ".", ".." and empty segments; sets _NORM
+# (silk_normalize_path in hook-env.sh, shared with the file guards).
+_repos_normalize() { silk_normalize_path "$1"; }
 
 _repos_normalize "$_REPOS_PROJECT"
 _REPOS_ROOT="${_NORM%/}/.repos"

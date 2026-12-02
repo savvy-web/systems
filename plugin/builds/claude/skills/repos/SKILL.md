@@ -8,6 +8,7 @@ description: >-
 
 # Vendored reference repos (`.repos/`)
 
+
 `.repos/` holds git submodules vendored purely so an agent has an authoritative
 source to read — never a fork to modify. This skill is the judgment layer: it
 covers when vendoring is the right move, how narrow to cut the checkout, when a

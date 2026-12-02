@@ -17,10 +17,10 @@ sources:
     resource: ../../plugin/hooks/lib/silk/hook-env.sh
 generated:
   by: okfit/claude-code
-  at: 2026-10-07T16:26:44Z
+  at: 2026-12-02T17:45:43Z
 x-okfit-integrity:
   generated:
-    body: 451cf61d9cffc8df
+    body: 6d1903ee7d7dc0b4
 ---
 
 # Copilot reports SessionStart source new and gives an MCP server no project
@@ -36,8 +36,8 @@ Two host facts a GitHub Copilot plugin depends on, probed live by the pluginfini
 
 ## What it ruled in and out
 
-- **`plugins/silk`'s `startup-only.sh` had never run on a fresh Copilot session**, since its `startup` matcher never matched. The Copilot build now widens a SessionStart `startup` matcher to `startup|new`, applied at run time.[^config]
-- **savvy-mcp on Copilot always inspects the plugin root unless told otherwise.** `start-mcp.sh` finds no project there and falls back to `npx --yes @savvy-web/mcp`. The fix is on the caller's side: every savvy-mcp tool takes an optional `cwd`, and the Copilot orientation tells the model to always pass the project root. `silk_mcp_needs_cwd` decides that with `hook_supports server-project`, which fails on Copilot.[^hook-env]
+- **`plugins/silk`'s `startup-only.sh` had never run on a fresh Copilot session**, since its `startup` matcher never matched. That hook is gone: `orientation.sh` is the one SessionStart injection, registered with no matcher, and it treats `source` `startup` or `new` as a fresh session in the script itself, as `repos-orientation.sh` does for its sync.[^config]
+- **savvy-mcp on Copilot always inspects the plugin root unless told otherwise.** `start-mcp.sh` finds no project there and falls back to the pinned `@savvy-web/mcp@<version>` through the project's runner or `npx --yes`. The fix is on the caller's side: every savvy-mcp tool takes an optional `cwd`, which selects the workspace the call runs against, and the Copilot orientation's `<mcp_cwd>` note tells the model to always pass the project root. A workspace-bound call that omits it there fails asking for `cwd` instead of reading the plugin root. `silk_mcp_needs_cwd` decides that with `hook_supports server-project`, which fails on Copilot.[^hook-env]
 - Whether the Copilot model actually follows that instruction has not been watched in a live session; see [copilot-plugin-host-gaps](../limitations/copilot-plugin-host-gaps.md).
 
 Re-measure when Copilot CLI advertises `roots` or documents a project variable for plugin servers: either would let the `cwd` instruction go.

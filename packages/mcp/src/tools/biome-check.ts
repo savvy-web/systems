@@ -15,6 +15,7 @@ import { Git, TreeIdentity } from "@effected/git";
 import type { Exclusive, Remediation } from "@effected/kit";
 import { PathContainment } from "@effected/kit";
 import { ToolFailure, ToolRefusal } from "@effected/mcp-kit";
+import { WorkspaceRoot } from "@effected/workspaces";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { Tool } from "effect/ai";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -398,7 +399,7 @@ export const BiomeCheckParams = Schema.Struct({
 	cwd: Schema.optionalKey(
 		Schema.String.annotate({
 			description:
-				"Directory to run from. May be the server's workspace root, a directory inside it, or a git worktree of the SAME repository — a worktree contains the run to that worktree instead of the main checkout. Anything else is rejected.",
+				"Directory to run from. Needs no workspace, and omitted it is the server's project directory. May be the server's project directory, a directory inside it, or a git worktree of the SAME repository — a worktree contains the run to that worktree instead of the main checkout. When the server's own directory is not in a workspace (GitHub Copilot starts it in the plugin root), pass cwd set to the project root: the run is contained to that workspace. Anything else is rejected.",
 		}),
 	),
 });
@@ -409,7 +410,8 @@ export type BiomeCheckParams = typeof BiomeCheckParams.Type;
  * annotated non-read-only and non-idempotent. `dependencies` lists what the
  * handler yields: `Git` (worktree containment), `FileSystem` and `Path`
  * (`PathContainment`), `ToolDiscovery` (the Biome binary) and core's
- * `ChildProcessSpawner` (`Run.collect`).
+ * `ChildProcessSpawner` (`Run.collect`), and `WorkspaceRoot`, which the
+ * toolkit's wrapper uses to pick the containment root.
  */
 export const biomeCheckTool = Tool.make("biome_check", {
 	description:
@@ -417,7 +419,14 @@ export const biomeCheckTool = Tool.make("biome_check", {
 	parameters: BiomeCheckParams,
 	success: BiomeCheckResult,
 	failure: McpToolError,
-	dependencies: [Git, FileSystem.FileSystem, Path.Path, ToolDiscovery, ChildProcessSpawner.ChildProcessSpawner],
+	dependencies: [
+		Git,
+		FileSystem.FileSystem,
+		Path.Path,
+		ToolDiscovery,
+		ChildProcessSpawner.ChildProcessSpawner,
+		WorkspaceRoot,
+	],
 })
 	.annotate(Tool.Title, "Biome check")
 	.annotate(Tool.Readonly, false)

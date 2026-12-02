@@ -142,7 +142,76 @@ hook_peel_segment_prefix() {
 			changed=1
 			continue
 		fi
+		# Runner flags that come before the binary or script: `pnpm -C dir`,
+		# `pnpm --filter <x>` / `-F <x>`, `pnpm -r`, `pnpm -w`, `npx --yes`.
+		# A segment never starts with a flag once its binary is reached, so
+		# peeling one here only ever walks toward the binary.
+		if [[ "$seg" =~ ^(-C|--dir|--filter|-F|--prefix|--workspace|--package|-p)(=|[[:space:]]+)[^[:space:]]+[[:space:]]+(.*) ]]; then
+			seg="${BASH_REMATCH[3]}"
+			changed=1
+			continue
+		fi
+		if [[ "$seg" =~ ^(-r|--recursive|-w|--workspace-root|--yes|-y|-s|--silent|--if-present)[[:space:]]+(.*) ]]; then
+			seg="${BASH_REMATCH[2]}"
+			changed=1
+			continue
+		fi
+		# `node <path>/biome` runs the binary through node.
+		if [[ "$seg" =~ ^node[[:space:]]+(.*) ]]; then
+			seg="${BASH_REMATCH[1]}"
+			changed=1
+			continue
+		fi
+		# `xargs [flags] <cmd>`: xargs runs <cmd>. The flags that take a value
+		# (-I, -n, -P, -L, -d, -E, -s, -a) take it with them.
+		if [[ "$seg" =~ ^xargs[[:space:]]+(.*) ]]; then
+			seg="${BASH_REMATCH[1]}"
+			while :; do
+				if [[ "$seg" =~ ^-[InPLdEsa][[:space:]]+[^[:space:]]+[[:space:]]+(.*) ]]; then
+					seg="${BASH_REMATCH[1]}"
+				elif [[ "$seg" =~ ^-[^[:space:]]*[[:space:]]+(.*) ]]; then
+					seg="${BASH_REMATCH[1]}"
+				else
+					break
+				fi
+			done
+			changed=1
+			continue
+		fi
 	done
 
 	printf '%s' "$seg"
+}
+
+# hook_drop_heredoc_bodies <cmd> -- echoes <cmd> without its heredoc bodies:
+# each `<<WORD` / `<<-WORD` intro line stays, the lines up to its delimiter
+# go. Text written into a file through a heredoc is data, not a command, so a
+# `git commit` or `gh pr create` inside one must not count. Same state machine
+# as env-file-guard.sh and repos-bash-guard.sh.
+hook_drop_heredoc_bodies() {
+	printf '%s' "$1" | awk '
+		BEGIN { in_heredoc = 0 }
+		{
+			line = $0
+			if (in_heredoc) {
+				cmp = line
+				if (strip_tabs) sub(/^\t+/, "", cmp)
+				if (cmp == delim) { in_heredoc = 0 }
+				next
+			}
+			scanline = line
+			gsub(/<<</, "@@@", scanline)
+			if (match(scanline, /<<-?[ \t]*[\047\"]?[A-Za-z_][A-Za-z0-9_]*[\047\"]?/)) {
+				frag = substr(scanline, RSTART, RLENGTH)
+				strip_tabs = (frag ~ /^<<-/)
+				word = frag
+				sub(/^<<-?[ \t]*/, "", word)
+				sub(/^[\047\"]/, "", word)
+				sub(/[\047\"]$/, "", word)
+				delim = word
+				in_heredoc = 1
+			}
+			print line
+		}
+	'
 }

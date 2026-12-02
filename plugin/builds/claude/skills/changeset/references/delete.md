@@ -17,13 +17,11 @@ This is data for your final report, not a confirmation prompt. The decision to d
 
 ## Step 3 — Delete
 
-For each resolved target:
+Pass every resolved target's file name to the changeset skill's delete script in one run.
 
-```bash
-rm .changeset/<filename>.md
-```
+The command is under "Deleting a changeset file" in the changeset skill's body, and in step 10 of the changeset-manager agent.
 
-Continue past individual failures. Record them for the report.
+It deletes only plain `.md` file names in the project's `.changeset/` directory, never `README.md`, and prints `deleted <name>` or `skipped <name>: <reason>` for each. Do not delete a changeset with `rm`. Record each skipped name for the report.
 
 ## Step 4 — Report
 

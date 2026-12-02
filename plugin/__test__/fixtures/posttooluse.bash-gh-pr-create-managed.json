@@ -1,0 +1,11 @@
+{
+	"session_id": "test-post-bash-gh-pr",
+	"hook_event_name": "PostToolUse",
+	"tool_name": "Bash",
+	"tool_input": {
+		"command": "gh pr create --title \"feat: add a thing\" --body-file - <<'EOF'\n<!-- silk-release:start -->\n<!-- silk-release:summary:start -->\nAdds a thing.\n<!-- silk-release:summary:end -->\n<!-- silk-release:end -->\nEOF"
+	},
+	"tool_response": {
+		"interrupted": false
+	}
+}

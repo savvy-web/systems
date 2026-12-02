@@ -151,3 +151,21 @@ _decision() {
 	[ "$(_decision "$output")" = "allow" ]
 	done
 }
+
+# D3: `..` never earns the allow, even when it lands back under the cache.
+@test "a path climbing out of .claude/cache with ..: no allow" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	local p envelope="${SILK_TMP}/climb.json"
+	for p in "${CLAUDE_PROJECT_DIR}/.claude/cache/../../package.json" ".claude/cache/../../package.json" \
+		".claude/cache/a/../b.json"; do
+		jq --arg p "$p" '.tool_input.file_path = $p' "${FIXTURES_DIR}/pretooluse.fs-cache-relative.json" >"$envelope"
+		silk_run "$HOOK" "$envelope"
+		[ "$status" -eq 0 ]
+		[ "$(_decision "$output")" != "allow" ] || {
+			echo "allowed: $p" >&2
+			return 1
+		}
+	done
+	done
+}

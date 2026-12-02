@@ -1,0 +1,11 @@
+{
+	"session_id": "test-post-bash-gh-pr",
+	"hook_event_name": "PostToolUse",
+	"tool_name": "Bash",
+	"tool_input": {
+		"command": "gh pr edit 12 --body-file pr-body.md"
+	},
+	"tool_response": {
+		"interrupted": false
+	}
+}

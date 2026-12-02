@@ -1,0 +1,12 @@
+{
+	"session_id": "test-mcp-github-create-pr-body",
+	"hook_event_name": "PreToolUse",
+	"tool_name": "mcp__github-savvy-web__create_pull_request",
+	"tool_use_id": "toolu_mcp_pr_1",
+	"tool_input": {
+		"owner": "savvy-web",
+		"repo": "systems",
+		"title": "feat: add a thing",
+		"body": "## Summary\n\nIt's here: see .claude/plans/x.md"
+	}
+}

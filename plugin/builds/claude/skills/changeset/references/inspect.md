@@ -121,4 +121,4 @@ implementation and is always available when the session is running.
 
 - You do not classify files. The MCP tool does that via `ConfigInspector.classify`; this page says how to read the result.
 - You do not infer release surfaces. The trust boundary is the config file: `pnpm-workspace.yaml` defines workspace packages, `.changeset/config.json#packages[*].additionalScopes` defines linked surfaces, and anything outside both gets reported in `unmappedFiles` for step 4 to resolve.
-- The tool does not modify the config. To change `.changeset/config.json`, edit the file; the `changeset-config` skill holds its fields.
+- The tool does not modify the config. To change `.changeset/config.json`, edit the file; [.changeset/config.json](config.md) holds its fields.

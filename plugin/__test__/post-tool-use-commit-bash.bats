@@ -255,3 +255,128 @@ CMDS
 	[ "$(_cli_calls)" = "2" ]
 	done
 }
+
+# A PR body written without the pr-body skill: no silk-release managed region.
+# In a Silk workspace the hook names the skill and says earlier PRs are no
+# template, on both hosts (PostToolUse context reaches Copilot too).
+_stub_silent_cli() {
+	force_npm_runner
+	use_stub_bin
+	write_stub npx <<'STUB'
+#!/usr/bin/env bash
+cat >/dev/null 2>&1 || true
+exit 0
+STUB
+}
+
+@test "gh pr create without the managed region: points at the pr-body skill" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	_stub_silent_cli
+	silk_run "$HOOK" "${FIXTURES_DIR}/posttooluse.bash-gh-pr-create-plain.json"
+	[ "$status" -eq 0 ]
+	expect_context_contains "<pr_body_standard>"
+	expect_context_contains "Load the pr-body skill"
+	expect_context_contains "earlier PR"
+	done
+}
+
+@test "gh pr create without the managed region: the CLI advice rides along" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	force_npm_runner
+	use_stub_bin
+	write_stub npx <<'STUB'
+#!/usr/bin/env bash
+cat >/dev/null 2>&1 || true
+printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"CLI-POST-VERIFY-RAN"}}'
+STUB
+	silk_run "$HOOK" "${FIXTURES_DIR}/posttooluse.bash-gh-pr-create-plain.json"
+	[ "$status" -eq 0 ]
+	expect_context_contains "Load the pr-body skill"
+	expect_context_contains "CLI-POST-VERIFY-RAN"
+	done
+}
+
+@test "gh pr create with the managed region inline: silent" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	_stub_silent_cli
+	silk_run "$HOOK" "${FIXTURES_DIR}/posttooluse.bash-gh-pr-create-managed.json"
+	[ "$status" -eq 0 ]
+	[[ "$(_context)" != *"pr_body_standard"* ]]
+	done
+}
+
+@test "gh pr edit --body-file: reads the file for the managed region" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	local proj fixture
+	make_silk_project >/dev/null
+	proj="$CLAUDE_PROJECT_DIR"
+	_stub_silent_cli
+	fixture=$(envelope_with_cwd "${FIXTURES_DIR}/posttooluse.bash-gh-pr-edit-body-file.json" "$proj")
+	printf '## Summary\n\nPlain body.\n' >"${proj}/pr-body.md"
+	silk_run "$HOOK" "$fixture"
+	[ "$status" -eq 0 ]
+	expect_context_contains "Load the pr-body skill"
+	printf '<!-- silk-release:start -->\n<!-- silk-release:end -->\n' >"${proj}/pr-body.md"
+	silk_run "$HOOK" "$fixture"
+	[ "$status" -eq 0 ]
+	[[ "$(_context)" != *"pr_body_standard"* ]]
+	done
+}
+
+@test "gh pr edit with no body flag: no pr-body note" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	_stub_silent_cli
+	silk_run "$HOOK" "${FIXTURES_DIR}/posttooluse.bash-gh-pr-edit-label.json"
+	[ "$status" -eq 0 ]
+	[[ "$(_context)" != *"pr_body_standard"* ]]
+	done
+}
+
+@test "gh pr create outside a Silk workspace: no pr-body note" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_repo_project >/dev/null
+	_stub_silent_cli
+	silk_run "$HOOK" "${FIXTURES_DIR}/posttooluse.bash-gh-pr-create-plain.json"
+	[ "$status" -eq 0 ]
+	[[ "$(_context)" != *"pr_body_standard"* ]]
+	done
+}
+
+# D6: the PR-body check reads the gh pr segment wherever it sits.
+@test "cd x && gh pr create without the managed region: still noted" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	_stub_silent_cli
+	local f="${SILK_TMP}/cd-pr.json"
+	jq '.tool_input.command = "cd sub && GH_TOKEN=x gh pr create --title t --body \"plain\""' \
+		"${FIXTURES_DIR}/posttooluse.bash-gh-pr-create-plain.json" >"$f"
+	silk_run "$HOOK" "$f"
+	[ "$status" -eq 0 ]
+	expect_context_contains "Load the pr-body skill"
+	done
+}
+
+@test "a gh pr create inside a heredoc body is data: no note, no CLI" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	_stub_silent_cli
+	local f="${SILK_TMP}/heredoc.json"
+	jq '.tool_input.command = "cat > notes.md <<'"'"'EOF'"'"'\ngh pr create --body \"plain\"\ngit commit -m x\nEOF"' \
+		"${FIXTURES_DIR}/posttooluse.bash-gh-pr-create-plain.json" >"$f"
+	silk_run "$HOOK" "$f"
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
+	done
+}

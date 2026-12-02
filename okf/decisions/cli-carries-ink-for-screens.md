@@ -27,13 +27,15 @@ verified:
     at: 2026-11-10T15:51:59Z
   - by: human:spencer
     at: 2026-11-12T03:50:40Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 x-okfit-integrity:
   generated:
     body: c1b21bd4f9e622e7
   verified:
     by: human:spencer
-    at: 2026-11-12T03:50:40Z
-    content: e4800f01d18d35d5
+    at: 2026-12-02T17:44:26Z
+    content: f6fea4f1f5adaefe
 ---
 
 # The savvy CLI carries ink and react as regular dependencies, loaded only to draw

@@ -1,11 +1,6 @@
----
-name: changeset-config
-description: "Use when editing or explaining .changeset/config.json in a Silk repo: the changelog tuple, versionFiles, additionalScopes, and which fields are standard changesets and which are Silk's. Applies to files matching: **/.changeset/config.json"
----
-
 # .changeset/config.json
 
-This is the reference for `.changeset/config.json` in a Silk repo. The file is standard `@changesets/config`, plumbed through a Silk-custom changelog formatter that adds two per-package fields: `versionFiles` and `additionalScopes`.
+`.changeset/config.json` in a Silk repo is standard `@changesets/config`, plumbed through a Silk-custom changelog formatter that adds two per-package fields: `versionFiles` and `additionalScopes`.
 
 ## The changelog tuple
 
@@ -61,7 +56,9 @@ Plainly:
 - **Standard** (validated by `@changesets/config`): `$schema`, `changelog` (the wrapper array itself), `commit`, `access`, `baseBranch`, `updateInternalDependencies`, `ignore`, `privatePackages`.
 - **Silk-custom** (validated only by Silk tooling, live entirely inside `changelog[1]`): `repo`, the link toggles (`commitLinks`, `prLinks`, `issueLinks`, `issuePrefixes`), `packages`, and the deprecated top-level `versionFiles`.
 
-The two most important custom fields — the per-package `versionFiles` and `additionalScopes` — each have their own reference:
+The two most important custom fields, the per-package `versionFiles` and `additionalScopes`, each have their own page:
 
-- `references/version-files.md` — bumping version fields in files outside `package.json`.
-- `references/additional-scopes.md` — attributing non-workspace paths to a package's release surface.
+| Page | Read it when |
+| --- | --- |
+| [versionFiles](version-files.md) | A version field in a file outside `package.json` must move with a package's release |
+| [additionalScopes](additional-scopes.md) | A path outside a package's directory belongs to that package's release surface |

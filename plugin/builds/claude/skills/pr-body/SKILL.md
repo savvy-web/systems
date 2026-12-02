@@ -1,6 +1,6 @@
 ---
 name: pr-body
-description: "Use before you open a pull request or edit a pull-request description or summary. Holds the silk-release marker contract: which regions of the body you own, which are regenerated, and how to link issues."
+description: "Use before you open a pull request or write or edit any pull-request description or summary. Holds the only valid PR-body format: the silk-release markers, which regions you own and how to link issues. Earlier PRs are not a template."
 user-invocable: false
 allowed-tools: Bash(gh pr view *), Bash(gh pr list *), Bash(gh pr diff *), Bash(git log *), Bash(git diff *), Bash(git status *), Bash(bash *commit-create/scripts/validate-message.sh *)
 ---
@@ -17,6 +17,13 @@ Read this before you write into any PR description. The failure mode is
 silent: the wrong region accepts your text, looks correct in the browser, and
 is gone after the next push with no error anywhere.
 
+<IMPORTANT_PR_FORMAT>
+Load this skill before you write or edit any PR body, and take the format from
+this page alone. Do not copy the body of an earlier PR from `gh pr view` or
+`gh pr list`. Many were written before this standard or missed it, so they
+teach the wrong shape. Read an earlier PR only to edit that PR.
+</IMPORTANT_PR_FORMAT>
+
 <EXTREMELY_IMPORTANT>
 Write ONLY between markers you own. Everything inside
 `<!-- silk-release:start -->` … `<!-- silk-release:end -->` that is not inside
@@ -31,6 +38,8 @@ a real reference or resurrect a dropped one.
 ---
 
 ## The document
+
+A new PR body starts from this document.
 
 ````markdown
 <!-- silk-release:start -->

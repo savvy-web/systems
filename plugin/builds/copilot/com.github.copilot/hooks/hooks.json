@@ -13,18 +13,9 @@
 			{
 				"type": "command",
 				"bash": "bash \"${PLUGIN_ROOT}/hooks/session-start/orientation.sh\"",
-				"timeoutSec": 5,
-				"env": {
-					"PLUGINFINITY_EVENT": "SessionStart"
-				}
-			},
-			{
-				"type": "command",
-				"bash": "bash \"${PLUGIN_ROOT}/hooks/session-start/startup-only.sh\"",
 				"timeoutSec": 10,
 				"env": {
-					"PLUGINFINITY_EVENT": "SessionStart",
-					"PLUGINFINITY_MATCHER": "startup|new"
+					"PLUGINFINITY_EVENT": "SessionStart"
 				}
 			},
 			{
@@ -42,15 +33,6 @@
 				"bash": "bash \"${PLUGIN_ROOT}/hooks/pre-tool-use/commit-bash.sh\"",
 				"matcher": "Bash",
 				"timeoutSec": 15,
-				"env": {
-					"PLUGINFINITY_EVENT": "PreToolUse"
-				}
-			},
-			{
-				"type": "command",
-				"bash": "bash \"${PLUGIN_ROOT}/hooks/pre-tool-use/biome-prefer-mcp.sh\"",
-				"matcher": "Bash",
-				"timeoutSec": 5,
 				"env": {
 					"PLUGINFINITY_EVENT": "PreToolUse"
 				}
@@ -171,16 +153,6 @@
 				"timeoutSec": 15,
 				"env": {
 					"PLUGINFINITY_EVENT": "PostToolUse"
-				}
-			}
-		],
-		"Stop": [
-			{
-				"type": "command",
-				"bash": "bash \"${PLUGIN_ROOT}/hooks/stop/changeset-nudge.sh\"",
-				"timeoutSec": 5,
-				"env": {
-					"PLUGINFINITY_EVENT": "Stop"
 				}
 			}
 		]

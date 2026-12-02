@@ -352,6 +352,58 @@ function collapseTwo(first: DependencyTableRow, second: DependencyTableRow): Dep
 	return { ...second };
 }
 
+/** The em-dash sentinel (U+2014) of an added row's From or a removed row's To. */
+const EM_DASH = "\u2014";
+
+/**
+ * Compose a pending changeset's dependency rows with a later diff of the same
+ * package, as one table spanning both (savvy-web/systems#932).
+ *
+ * @remarks
+ * Rows are keyed by `dependency + type`. A key only `pending` has is kept
+ * unchanged, and a key only `next` has is kept unchanged (its From is the
+ * later diff's own floor). A key both have becomes one row from the pending
+ * From to the later To, and its action is read from those two cells, not
+ * from the input actions: an em-dash From is `added`, an em-dash To is
+ * `removed`, anything else is `updated`, and a row whose From equals its To
+ * (moved and moved back, or added and then removed) is dropped.
+ *
+ * Unlike {@link collapseDependencyRows}, which works action by action for
+ * the changelog aggregator, this composes the two endpoint states, so a
+ * contradictory pair (a pending `updated` followed by an `added`) still
+ * yields the honest last-release to now row.
+ *
+ * @param pending - Rows of the earlier, still-unreleased changeset
+ * @param next - Rows of the later diff
+ * @returns The composed rows, in {@link sortDependencyRows} order
+ *
+ * @internal
+ */
+export function composeDependencyRows(
+	pending: ReadonlyArray<DependencyTableRow>,
+	next: ReadonlyArray<DependencyTableRow>,
+): DependencyTableRow[] {
+	const keyOf = (row: DependencyTableRow) => `${row.dependency}\0${row.type}`;
+	const composed = new Map(pending.map((row) => [keyOf(row), row] as const));
+	for (const row of next) {
+		const key = keyOf(row);
+		const prior = composed.get(key);
+		if (prior === undefined) {
+			composed.set(key, row);
+			continue;
+		}
+		const from = prior.from;
+		const to = row.to;
+		if (from === to) {
+			composed.delete(key);
+			continue;
+		}
+		const action = from === EM_DASH ? "added" : to === EM_DASH ? "removed" : "updated";
+		composed.set(key, { dependency: row.dependency, type: row.type, action, from, to });
+	}
+	return sortDependencyRows([...composed.values()]);
+}
+
 /**
  * Sort dependency table rows into canonical display order.
  *

@@ -59,6 +59,4 @@ that yields green checks with zero protection. Tag by architectural layer
 
 ## See also
 
-The underlying import rules live in the dependency-conventions standard, which
-is not bundled with this skill. Graph-correctness practices are at
-[best-practices](./best-practices.md).
+Graph-correctness practices are at [best-practices](./best-practices.md).

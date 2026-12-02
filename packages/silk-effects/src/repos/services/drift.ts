@@ -35,6 +35,35 @@ export const submoduleNameFromKey = (key: string): string | undefined => {
 };
 
 /**
+ * Whether a repo-relative path (or submodule section name) lies inside the
+ * vendored-repos root (`.repos/`): strictly beneath it, with no empty, `.` or
+ * `..` segment that could climb back out (`.repos/../bundles/shared` is NOT
+ * vendored).
+ *
+ * @remarks
+ * The one scope test for "is this submodule ours?". A `.gitmodules` section
+ * outside `.repos/` belongs to something else (okfit mounts a knowledge repo
+ * at `bundles/shared`, a host repo may carry its own submodules): it is never
+ * drift, never listed in `.repos/config.json`, and never touched by a
+ * `ReposManager` action. The root is the fixed {@link REPOS_DIR} — the
+ * manifest has no configurable root.
+ *
+ * Shared by `ReposDrift.check` and `ReposManager.deregister` so the report
+ * and the refusal agree on what is out of scope.
+ *
+ * @internal
+ */
+export const isVendoredPath = (relPath: string): boolean => {
+	if (!relPath.startsWith(`${REPOS_DIR}/`)) {
+		return false;
+	}
+	return relPath
+		.slice(REPOS_DIR.length + 1)
+		.split("/")
+		.every((segment) => segment !== "" && segment !== "." && segment !== "..");
+};
+
+/**
  * One manifest entry's `.gitmodules` section, and whether it was paired by
  * the section's `path` field (a diverged, re-slugged section name) rather than
  * by its canonical name.
@@ -517,6 +546,15 @@ export class ReposDrift extends Context.Service<ReposDrift, ReposDriftShape>()("
 						}
 						for (const section of gitmodules.entries) {
 							if (matchedSectionNames.has(section.name)) {
+								continue;
+							}
+							// A section outside the vendored root (okfit's
+							// `bundles/shared`, a host repo's own submodule) is not ours:
+							// no manifest entry could ever claim it, so "no corresponding
+							// manifest entry" is not a disagreement. Both its name AND its
+							// path must be outside — a `.repos/`-named section pointing
+							// elsewhere is still a vendored-repo registration gone wrong.
+							if (!isVendoredPath(section.path) && !isVendoredPath(section.name)) {
 								continue;
 							}
 							orphanSectionNames.add(section.name);

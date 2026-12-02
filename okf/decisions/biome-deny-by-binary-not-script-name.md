@@ -6,7 +6,7 @@ status: stable
 tags: [tooling, security]
 generated:
   by: okfit/claude-code
-  at: 2026-10-07T16:26:44Z
+  at: 2026-12-02T17:44:26Z
 sources:
   - id: biome-direct-deny
     resource: ../../plugin/hooks/pre-tool-use/biome-direct-deny.sh
@@ -17,13 +17,15 @@ verified:
     at: 2026-10-07T16:50:25Z
   - by: human:spencer
     at: 2026-10-13T17:19:17Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 x-okfit-integrity:
   generated:
-    body: 382ff4a8783c13ce
+    body: f1cf00431bbb16a2
   verified:
     by: human:spencer
-    at: 2026-10-13T17:19:17Z
-    content: 204168feeb067516
+    at: 2026-12-02T17:44:26Z
+    content: ae01ef79f4cfe378
 ---
 
 # Deny Biome by whether the command reaches the binary, not by script name
@@ -45,7 +47,10 @@ for telling those two cases apart from a Bash command string alone.
 Deny exactly the commands that reduce, after peeling `env`/`VAR=value`/
 `sudo`/`command`/`time`/`exec`/`npx`/`bunx`/`bun x`/`pnpm|yarn dlx`/
 `pnpm|npm|yarn|bun[ run]` prefixes, to the Biome binary itself — bare,
-path-prefixed, or the scoped `@biomejs/biome` package name — and leave
+path-prefixed, or the scoped `@biomejs/biome` package name, also when
+reached through runner flags (`-C`, `--filter`, `-F`, `-r`, `-w`,
+`--yes`), `node …/biome`, `xargs biome`, or a `bash`/`sh`/`zsh`/`dash -c`
+script checked up to two levels deep — and leave
 every package-manager script invocation alone regardless of its name,
 decoration (`--filter`, `-r`), or whether it is a `turbo run <task>`.
 There is no separate check on script names at all: peeling stops at the

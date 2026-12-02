@@ -92,7 +92,12 @@ export const TurboInspectParams = Schema.Struct({
 	mode: Schema.Literals(["cache", "graph", "affected"]).annotate({ description: "Which inspection to run." }),
 	task: Schema.optionalKey(Schema.String.annotate({ description: "Task name (defaults to build for cache/graph)." })),
 	base: Schema.optionalKey(Schema.String.annotate({ description: "Base git ref for affected mode." })),
-	cwd: Schema.optionalKey(Schema.String.annotate({ description: "Directory to resolve the workspace root from." })),
+	cwd: Schema.optionalKey(
+		Schema.String.annotate({
+			description:
+				"Absolute path of the project to act on: any directory in its workspace, usually the project root. Selects the workspace; pass it when the server was not started in your project (for example GitHub Copilot starts it in the plugin root). Omitted, the server's own project directory is used and a call fails if that is not a workspace.",
+		}),
+	),
 });
 export type TurboInspectParams = typeof TurboInspectParams.Type;
 

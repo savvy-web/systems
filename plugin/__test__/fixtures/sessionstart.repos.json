@@ -1,4 +1,5 @@
 {
-	"session_id": "sess-repos-1",
-	"hook_event_name": "SessionStart"
+  "session_id": "sess-repos-1",
+  "hook_event_name": "SessionStart",
+  "source": "startup"
 }

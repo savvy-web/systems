@@ -112,7 +112,7 @@ if [ -n "$session_id" ] && [ -n "$head_sha" ]; then
 	case "$session_id" in
 		*/* | *..* | '' | .) ;; # unsafe id — skip the marker, still nudge
 		*)
-			marker_dir="${HOME}/.claude/session-env/${session_id}"
+			marker_dir=$(silk_marker_dir "$session_id")
 			marker="${marker_dir}/changeset-nudge.head"
 			if [ -f "$marker" ] && [ "$(cat "$marker" 2>/dev/null || true)" = "$head_sha" ]; then
 				hook_noop

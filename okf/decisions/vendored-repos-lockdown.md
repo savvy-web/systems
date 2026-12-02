@@ -6,7 +6,7 @@ status: stable
 tags: [security, tooling]
 generated:
   by: okfit/claude-code
-  at: 2026-09-13T01:05:33Z
+  at: 2026-12-02T17:44:26Z
 sources:
   - id: silk-effects-repos
     resource: ../../packages/silk-effects/src/repos/services/lockdown.ts
@@ -14,14 +14,16 @@ sources:
     resource: ../../plugin/hooks/pre-tool-use/repos-fs-guard.sh
 x-okfit-integrity:
   generated:
-    body: 20d8d8ac0796bcf4
+    body: 0c911e5d479694a8
   verified:
     by: human:spencer
-    at: 2026-10-13T17:19:17Z
-    content: 96210c1259fdfe46
+    at: 2026-12-02T17:44:26Z
+    content: a837bab13c2e9416
 verified:
   - by: human:spencer
     at: 2026-10-13T17:19:17Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 ---
 
 # Enforce vendored-repo read-only via OS permissions, not guards alone
@@ -115,3 +117,7 @@ handling rules for contributors and agents working near `.repos/` are in
   sync`.
 - Any `EACCES` surfacing inside `.repos/**` means route the change through
   `repos_manage` / `savvy repos`, never `chmod` the tree back by hand.
+- The boundary covers only submodules strictly beneath the fixed `.repos/`
+  root. A submodule elsewhere in the repository (okfit's `bundles/shared`)
+  is neither locked, nor reported as drift, nor touched by any lifecycle
+  action (savvy-web/systems#933).

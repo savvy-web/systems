@@ -19,14 +19,85 @@ silk_file_setup() {
 	common_setup
 }
 
-@test "safe command (git status): auto-allow" {
+# _bash_fixture <command> — a PreToolUse Bash envelope for <command>, written
+# under the test's temp dir; echoes its path.
+_bash_fixture() {
+	local f="${SILK_TMP}/bash-$RANDOM$RANDOM.json"
+	jq -n --arg c "$1" '{session_id: "test-bash", hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}}' >"$f"
+	echo "$f"
+}
+
+# The hook approves nothing: the auto-allow hot path is gone (D1). Each of
+# these came back ALLOW under the old prefix-anchored safe list.
+@test "no Bash command is auto-allowed, compound and destructive forms included" {
 	for SILK_TARGET in $SILK_TARGETS; do
 	silk_setup "$SILK_TARGET"
-	silk_run "$HOOK" "${FIXTURES_DIR}/pretooluse.bash-safe.json"
-	[ "$status" -eq 0 ]
-	[ "$(jq -r '(.hookSpecificOutput.permissionDecision // .permissionDecision)' <<< "$output")" = "allow" ]
-	# hook_allow carries the plugins/silk reason again (pluginfinity 0.3.0).
-	[[ "$(_reason)" == "auto-allowed safe Bash: "* ]]
+	local cmd f
+	while IFS= read -r cmd; do
+		f=$(_bash_fixture "$cmd")
+		silk_run "$HOOK" "$f"
+		[ "$status" -eq 0 ]
+		[ "$(_decision)" != "allow" ] || {
+			echo "allowed: $cmd" >&2
+			return 1
+		}
+	done <<'CMDS'
+git status
+ls && rm -rf ~/x
+git status; rm -rf node_modules
+ls $(rm -rf x)
+cat x | sh
+find . -exec rm {} +
+gh api -X DELETE repos/o/r
+git checkout -- .
+git branch -D main
+git config --global core.hooksPath /tmp/x
+pnpm exec rm -rf /
+echo hi > .bashrc
+git push origin +main
+git push origin :feature
+CMDS
+	done
+}
+
+# _stub_capture_cli — a CLI stub that records each run's stdin command.
+_stub_capture_cli() {
+	make_repo_project >/dev/null
+	force_npm_runner
+	use_stub_bin
+	export SILK_CLI_CALLS="${SILK_TMP}/cli-calls"
+	: >"$SILK_CLI_CALLS"
+	write_stub npx <<'STUB'
+#!/usr/bin/env bash
+jq -r .tool_input.command >>"$SILK_CLI_CALLS"
+exit 0
+STUB
+}
+
+@test "a commit or PR in any segment, or behind VAR=value, reaches the message check" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	_stub_capture_cli
+	local cmd f
+	while IFS= read -r cmd; do
+		: >"$SILK_CLI_CALLS"
+		f=$(_bash_fixture "$cmd")
+		silk_run "$HOOK" "$f"
+		[ "$status" -eq 0 ]
+		[ -s "$SILK_CLI_CALLS" ] || {
+			echo "not checked: $cmd" >&2
+			return 1
+		}
+	done <<'CMDS'
+cd x && gh pr create --body "hi"
+GH_TOKEN=abc gh pr create --body "hi"
+git add -A && git commit -m "feat: x"
+env A=1 git commit -m "feat: x"
+CMDS
+	# And not for a command that only mentions one.
+	: >"$SILK_CLI_CALLS"
+	silk_run "$HOOK" "$(_bash_fixture 'echo "git commit" && ls')"
+	[ ! -s "$SILK_CLI_CALLS" ]
 	done
 }
 
@@ -139,4 +210,30 @@ STUB
 	[ -z "$output" ]
 	[ ! -s "$SILK_CLI_CALLS" ]
 	done
+}
+
+# D14: silk_claim_call's per-call claims live under the plugin data directory,
+# and a claim older than an hour is removed when the next one is made.
+@test "claims go under the plugin data directory and stale ones are pruned" {
+	silk_setup claude
+	make_silk_project >/dev/null
+	export CLAUDE_PLUGIN_DATA="${SILK_TMP}/plugin-data"
+	local dir="${CLAUDE_PLUGIN_DATA}/sessions/claim-sess"
+	mkdir -p "$dir"
+	: >"${dir}/pre-commit-message.old"
+	touch -t 202001010000 "${dir}/pre-commit-message.old"
+	local f="${SILK_TMP}/claim.json"
+	jq -n --arg d "$CLAUDE_PROJECT_DIR" '{session_id: "claim-sess", tool_use_id: "toolu_1", cwd: $d,
+		hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "git commit -m \"feat: x\""}}' >"$f"
+	force_npm_runner
+	use_stub_bin
+	write_stub npx <<'STUB'
+#!/usr/bin/env bash
+echo '{}'
+STUB
+	silk_run hooks/pre-tool-use/commit-bash.sh "$f"
+	[ "$status" -eq 0 ]
+	[ -e "${dir}/pre-commit-message.toolu_1" ]
+	[ ! -e "${dir}/pre-commit-message.old" ]
+	[ ! -e "${HOME}/.claude/session-env" ]
 }

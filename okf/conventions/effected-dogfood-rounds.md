@@ -10,10 +10,10 @@ sources:
     resource: ../../plugin/hooks/pre-tool-use/dogfood-guard.sh
 generated:
   by: okfit/claude-code
-  at: 2026-11-21T01:08:21Z
+  at: 2026-12-02T17:45:43Z
 x-okfit-integrity:
   generated:
-    body: 18cd3c89c72369b9
+    body: 72b529703052d79d
 ---
 
 # Run an @effected dogfood round through the mailbox protocol
@@ -24,7 +24,7 @@ Link a kit package under active dogfooding as `"@effected/<name>": "file:../../s
 
 Verify a kit signature against the sibling checkout's `../../spencerbeggs/effected/packages/<name>/src` or the installed `.d.ts` under `node_modules/@effected/<name>/` — never trust a summary of kit behavior relayed from an earlier session or a different agent. For `effect` core itself, the authority stays the vendored `.repos/effect` checkout pinned to the catalog tag, unaffected by any dogfood link.[^plugin-dogfood]
 
-Never push or open a pull request while any `@effected` `file:` override is linked, on any branch except `dev` (a long-lived integration branch exempt unconditionally because nothing downstream installs against it). The linked paths exist only on the authoring machine; every other clone and any CI install would fail to resolve them. The `dogfood-guard` hook denies this mechanically (fail-closed, so a crashing guard denies too) and carries no bypass flag — correct a wrong deny by appending a `correction` journal entry, never by routing around the guard.[^plugin-dogfood]
+Never push or open a pull request while any `@effected` `file:` override is linked, on any branch except `dev` (a long-lived integration branch exempt unconditionally because nothing downstream installs against it). The linked paths exist only on the authoring machine; every other clone and any CI install would fail to resolve them. The `dogfood-guard` hook denies this mechanically (fail-closed, so a crashing guard denies too): it scans the `overrides:` block of `pnpm-workspace.yaml`, flow-style included, and every `file:`/`link:`/`portal:` spec in the root or a workspace `package.json` (dependency maps, `pnpm.overrides`, npm `overrides`, yarn `resolutions`) that resolves outside the repo, and it carries no bypass flag — correct a wrong deny by appending a `correction` journal entry, never by routing around the guard.[^plugin-dogfood]
 
 Route cross-repo communication for a round through the file mailbox, never through the `okf/` bundle directly: mail lands at `.claude/dogfood/<sending-id>/` in the receiving repo (`savvy-web-systems` and `effected` are the two ids in play), and it is history, not documentation — promote a durable learning into an `okf/` concept afterward (via the `okfit:okf-docs` agent) rather than leaving it to live only in mail.[^plugin-dogfood]
 

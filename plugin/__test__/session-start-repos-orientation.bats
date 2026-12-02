@@ -201,3 +201,57 @@ _ctx() {
 	[ "$output" = "{}" ]
 	done
 }
+
+# D9: resume and compact keep the session's checkouts; only startup syncs.
+@test "resume or compact: no sync, context still renders" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	local src
+	for src in resume compact; do
+		silk_setup "$SILK_TARGET"
+		make_repo_project >/dev/null
+		force_npm_runner
+		use_stub_bin
+		export SILK_SYNC_CALLS="${SILK_TMP}/sync-calls"
+		: >"$SILK_SYNC_CALLS"
+		write_stub npx <<'STUB'
+#!/usr/bin/env bash
+echo ran >>"$SILK_SYNC_CALLS"
+STUB
+		write_manifest "$CLAUDE_PROJECT_DIR" '{"repos": {"repo-a": {"url": "u", "ref": "main", "purpose": "p"}}}'
+		local f="${SILK_TMP}/src.json"
+		jq --arg s "$src" '.source = $s' "${FIXTURES_DIR}/sessionstart.repos.json" >"$f"
+		silk_run "$HOOK" "$f"
+		[ "$status" -eq 0 ]
+		[ ! -s "$SILK_SYNC_CALLS" ]
+		[[ "$(_ctx "$output")" == *"repo-a"* ]]
+		[[ "$(_ctx "$output")" == *"synced at session start"* ]]
+	done
+	done
+}
+
+@test "a timed-out sync's grandchild is killed with its process group" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_repo_project >/dev/null
+	force_npm_runner
+	use_stub_bin
+	export SILK_GRANDCHILD="${SILK_TMP}/grandchild.pid"
+	write_stub npx <<'STUB'
+#!/usr/bin/env bash
+# Two levels down: the old reap killed only the runner's direct children.
+bash -c 'bash -c "echo \$\$ >\"\$SILK_GRANDCHILD\"; exec sleep 30" & wait' &
+wait
+STUB
+	export SILK_REPOS_SYNC_TIMEOUT=1
+	write_manifest "$CLAUDE_PROJECT_DIR" '{"repos": {"repo-a": {"url": "u", "ref": "main", "purpose": "p"}}}'
+	silk_run "$HOOK" "${FIXTURES_DIR}/sessionstart.repos.json"
+	[ "$status" -eq 0 ]
+	[[ "$(_ctx "$output")" == *"sync failed"* ]]
+	local gc
+	gc=$(cat "$SILK_GRANDCHILD")
+	[ -n "$gc" ]
+	sleep 0.5
+	run kill -0 "$gc"
+	[ "$status" -ne 0 ]
+	done
+}

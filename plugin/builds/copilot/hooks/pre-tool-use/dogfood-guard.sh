@@ -107,7 +107,9 @@ GH_PR_RE='(^|[^[:alnum:]_])gh[[:space:]]+pr[[:space:]]+(create|edit)([[:space:]]
 
 applicable=0
 IS_GIT_PUSH_BASH=0
-case "$TOOL" in
+TOOL_KIND="$TOOL"
+silk_tool_is "$TOOL" Bash && TOOL_KIND=Bash
+case "$TOOL_KIND" in
 	Bash)
 		COMMAND=$(hook_input tool_input.command)
 		[ -z "$COMMAND" ] && exit 0
@@ -173,12 +175,9 @@ BRANCH=$(git -C "$PROJECT_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "
 # in-quote state early and expose the `#` as a comment start, stripping the
 # override away).
 #
-# Known limitation, not worth handling: a flow-style single-line block
-# (`overrides: {"@e/g": "file:../../x"}`) is invisible to this scan, since
-# the `next` on the `overrides:` match line itself skips anything written on
-# that same line. Not reachable through the documented protocol -- SKILL.md
-# --init always writes block style -- so left undetected rather than
-# complicating the parser for a shape nothing produces.
+# A flow-style block on the `overrides:` line itself
+# (`overrides: {"@e/g": "file:../../x"}`) is scanned too: that line is kept
+# from its first `{`.
 LOCAL_OVERRIDE_RE='(file|link):(\.\./|/)'
 
 # Extracted into a function (savvy-web/systems#603 follow-up 2) so the same
@@ -188,7 +187,7 @@ LOCAL_OVERRIDE_RE='(file|link):(\.\./|/)'
 # block below for which one applies.
 _overrides_block_has_local_link() {
 	local content="$1" block
-	block=$(awk '/^overrides:/{f=1;next} f && /^[a-zA-Z]/{f=0} f' <<< "$content" 2>/dev/null \
+	block=$(awk '/^overrides:/{f=1; i=index($0, "{"); if (i) print substr($0, i); next} f && /^[a-zA-Z]/{f=0} f' <<< "$content" 2>/dev/null \
 		| awk '
 			{
 				line = $0
@@ -214,6 +213,66 @@ _overrides_block_has_local_link() {
 			}
 		' 2>/dev/null || true)
 	[ -n "$block" ] && grep -Eq "$LOCAL_OVERRIDE_RE" <<< "$block" 2>/dev/null
+}
+
+# The manifest fields a machine-local link can hide in: the dependency maps
+# (the dogfood `linkType: "file"` shape), `pnpm.overrides`, npm `overrides`
+# and yarn `resolutions`. Every string value under them, nested ones too.
+_MANIFEST_SPECS_JQ='[.dependencies, .devDependencies, .optionalDependencies, .peerDependencies,
+	.overrides, .resolutions, .pnpm.overrides] | map(select(type == "object")) | .[] | .. | strings'
+
+# _spec_escapes <dir-in-repo> <spec> -- a file:/link:/portal: spec that
+# resolves OUTSIDE the repo. A relative spec is resolved against the
+# manifest's own directory, so a workspace package linking a sibling
+# (`file:../b`) is not an escape; an absolute one always is.
+_spec_escapes() {
+	local dir="$1" spec="$2" p
+	case "$spec" in
+		file:* | link:* | portal:*) p="${spec#*:}" ;;
+		*) return 1 ;;
+	esac
+	case "$p" in
+		/*) return 0 ;;
+		"" | \~*) return 1 ;;
+	esac
+	silk_normalize_path "/__repo__/${dir}/${p}"
+	case "$_NORM" in
+		/__repo__ | /__repo__/*) return 1 ;;
+	esac
+	return 0
+}
+
+# _tree_manifests_have_local_link <ref> -- the root package.json or a
+# workspace package's has an escaping link. <ref> empty: the working tree
+# (tracked and untracked-but-not-ignored files); else that committed ref.
+# node_modules and test fixture directories are not manifests of this repo.
+_tree_manifests_have_local_link() {
+	local ref="$1" path json dir spec
+	while IFS= read -r path; do
+		[ -n "$path" ] || continue
+		if [ -z "$ref" ]; then
+			json=$(cat "${PROJECT_DIR}/${path}" 2>/dev/null || true)
+		else
+			json=$(git -C "$PROJECT_DIR" show "${ref}:${path}" 2>/dev/null || true)
+		fi
+		# Cheap pre-check: no local protocol anywhere, nothing to resolve.
+		case "$json" in *'"file:'* | *'"link:'* | *'"portal:'*) ;; *) continue ;; esac
+		dir="${path%package.json}"
+		dir="${dir%/}"
+		[ -n "$dir" ] || dir="."
+		while IFS= read -r spec; do
+			_spec_escapes "$dir" "$spec" && return 0
+		done < <(jq -r "$_MANIFEST_SPECS_JQ" <<<"$json" 2>/dev/null || true)
+	done < <(
+		{
+			if [ -z "$ref" ]; then
+				git -C "$PROJECT_DIR" ls-files -co --exclude-standard 2>/dev/null || { [ -f "${PROJECT_DIR}/package.json" ] && echo package.json; }
+			else
+				git -C "$PROJECT_DIR" ls-tree -r --name-only "$ref" 2>/dev/null || true
+			fi
+		} | grep -E '(^|/)package\.json$' | grep -vE '(^|/)(node_modules|__test__|__tests__|__fixtures__|fixtures)/' || true
+	)
+	return 1
 }
 
 # Best-effort refspec resolution, `git push` (Bash) only -- gh pr create/edit
@@ -341,13 +400,17 @@ if [ "$TARGETS_WORKTREE" -eq 1 ]; then
 	if [ -f "$WS_FILE" ] && _overrides_block_has_local_link "$(cat "$WS_FILE")"; then
 		has_local_override=1
 		override_found_in="worktree"
+	elif _tree_manifests_have_local_link ""; then
+		has_local_override=1
+		override_found_in="worktree"
 	fi
 fi
 
 if [ "$has_local_override" -eq 0 ] && [ "${#TARGETS_REF[@]}" -gt 0 ]; then
 	for ref in "${TARGETS_REF[@]}"; do
 		ref_content=$(git -C "$PROJECT_DIR" show "${ref}:pnpm-workspace.yaml" 2>/dev/null || echo "")
-		if [ -n "$ref_content" ] && _overrides_block_has_local_link "$ref_content"; then
+		if { [ -n "$ref_content" ] && _overrides_block_has_local_link "$ref_content"; } \
+			|| _tree_manifests_have_local_link "$ref"; then
 			has_local_override=1
 			override_found_in="$ref"
 			break
@@ -357,9 +420,9 @@ fi
 
 if [ "$has_local_override" -eq 1 ]; then
 	if [ "$override_found_in" = "worktree" ]; then
-		hook_deny "this tree carries a file:/link: dependency override pointing outside the repo, in pnpm-workspace.yaml's overrides block -- it resolves only on this machine, so pushing it breaks the install for every other clone and any CI job that installs. Run /silk:dogfood --exit to unlink first, or push to dev, which is exempt."
+		hook_deny "this tree carries a file:/link: dependency override pointing outside the repo, in pnpm-workspace.yaml's overrides or a package.json (dependencies, pnpm.overrides, overrides, resolutions) -- it resolves only on this machine, so pushing it breaks the install for every other clone and any CI job that installs. Run /silk:dogfood --exit to unlink first, or push to dev, which is exempt."
 	else
-		hook_deny "the ref being pushed (${override_found_in}) carries a committed file:/link: dependency override pointing outside the repo, in pnpm-workspace.yaml's overrides block -- it resolves only on this machine, so pushing it breaks the install for every other clone and any CI job that installs. Fix the override on that ref before pushing it, or push to dev, which is exempt."
+		hook_deny "the ref being pushed (${override_found_in}) carries a committed file:/link: dependency override pointing outside the repo, in pnpm-workspace.yaml's overrides or a package.json -- it resolves only on this machine, so pushing it breaks the install for every other clone and any CI job that installs. Fix the override on that ref before pushing it, or push to dev, which is exempt."
 	fi
 	exit 0
 fi

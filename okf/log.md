@@ -1,5 +1,32 @@
 # Log
 
+## 2026-12-02
+
+* Updated @savvy-web/pnpm-plugin-silk catalog names
+* Updated Author silk plugin hooks, scripts, skills and tests on the pluginfinity libraries
+* Updated Build every package with the kit's effected package build, linked to source
+* Updated Build the silk plugin from one pluginfinity source for two hosts
+* Updated Committed shell scripts land as 100644, never 100755
+* Updated Copilot reports SessionStart source new and gives an MCP server no project
+* Updated Deny Biome by whether the command reaches the binary, not by script name
+* Updated Enforce vendored-repo read-only via OS permissions, not guards alone
+* Updated Handling vendored reference repos under .repos/
+* Updated Kit Effect peers supplied via the effected catalog
+* Updated Resolve workspace packages from source; never re-add install-time builds
+* Updated Run Biome only through biome_check or the three sanctioned root scripts
+* Updated Run an @effected dogfood round through the mailbox protocol
+* Updated Shape and test a savvy-mcp tool
+* Updated Spell dependency ranges through purpose-scoped catalogs
+* Updated Split commit messages and PR descriptions on document, not command
+* Updated The Copilot build of silk drops context nudges, monitors and project discovery
+* Updated The savvy CLI carries ink and react as regular dependencies, loaded only to draw
+* Updated The savvy tool closure pins its kit and in-repo edges exactly
+* Updated mcp
+* Updated pnpm-plugin-silk
+* Updated savvy-mcp tool surface
+* Updated silk-effects
+* Updated silk-plugin
+
 ## 2026-12-01
 
 * Updated @savvy-web/pnpm-plugin-silk catalog names

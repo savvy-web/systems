@@ -1,0 +1,11 @@
+{
+	"session_id": "test-post-bash-gh-pr",
+	"hook_event_name": "PostToolUse",
+	"tool_name": "Bash",
+	"tool_input": {
+		"command": "gh pr create --title \"feat: add a thing\" --body \"## Summary\n\nAdds a thing.\""
+	},
+	"tool_response": {
+		"interrupted": false
+	}
+}

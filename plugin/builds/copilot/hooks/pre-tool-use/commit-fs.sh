@@ -26,6 +26,16 @@ case "$PATH_ARG" in
   *)  ABS="${PROJECT_DIR}/${PATH_ARG}" ;;
 esac
 
+# A path that climbs out with `..` is never allowed: normalized or not, it is
+# not obviously the cache, and the allow is a convenience, not a need.
+case "/${PATH_ARG}/" in
+  */../*) exit 0 ;;
+esac
+silk_normalize_path "$ABS"
+ABS="$_NORM"
+silk_normalize_path "$PROJECT_DIR"
+PROJECT_DIR="$_NORM"
+
 case "$ABS" in
   "${PROJECT_DIR}/.claude/cache/"*)
     # Defer the tool_name read into the branch that actually uses it.

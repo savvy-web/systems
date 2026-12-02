@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# PreToolUse hook (matcher: Bash): auto-approve safe commands, and check the
-# message of a commit-related command (git commit, gh pr create|edit) against
-# the commitlint contract through `savvy commit hook pre-commit-message`.
+# PreToolUse hook (matcher: Bash): check the message of a commit-related
+# command (git commit, gh pr create|edit, in any segment of the command)
+# against the commitlint contract through `savvy commit hook
+# pre-commit-message`.
+#
+# It approves nothing. The plugin once auto-allowed a list of "safe" Bash
+# commands here; a pattern anchored at the start let compound commands
+# through (`ls && rm -rf ~/x`), and granting Bash permissions is the user's
+# call, made in Claude Code's own permission rules, not a plugin's.
+#
+# The Claude Code build registers this script under two `if` rules, so a
+# command matching both starts it twice; silk_claim_call lets one through.
 
 # shellcheck source=../lib/pluginfinity/hook.sh
 . "$(dirname "$0")/../lib/pluginfinity/hook.sh"
@@ -14,21 +23,14 @@ hook_require_input
 COMMAND=$(hook_input tool_input.command)
 [ -z "$COMMAND" ] && exit 0
 
-# Hot path — auto-allow safe commands. The hard exclusions inside
-# match-safe-bash.sh deny any compound script containing `git commit` or
-# `gh pr create|edit`, so those always fall through to the cold path.
-if bash "${SILK_HOOK_LIB}/match-safe-bash.sh" "$COMMAND"; then
-	hook_allow "auto-allowed safe Bash: $(printf '%s' "$COMMAND" | head -c 60)"
-	exit 0
-fi
-
-# Cold path — pre-commit-message check via CLI. The CLI answers in Claude
+# The pre-commit-message check via CLI. The CLI answers in Claude
 # Code's shape; hook_relay re-emits it for the running host. CLI
 # failures are logged and the hook falls through to a no-op, so a broken CLI
 # never blocks the agent (fail-open).
 # `--message`: only a command that carries its message on the command line.
 # commit.sh reads a file and validates it itself, so there is nothing to check.
 if bash "${SILK_HOOK_LIB}/is-commit-related.sh" "$COMMAND" --message; then
+	silk_claim_call pre-commit-message || exit 0
 	hook_cd_project || true
 	RUN=$(silk_cli_runner)
 	ENVELOPE=$(hook_envelope claude)

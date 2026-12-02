@@ -96,7 +96,7 @@ set -euo pipefail
 hook_require_input
 
 TOOL=$(hook_input tool_name)
-[ "$TOOL" = "Bash" ] || { hook_noop; exit 0; }
+silk_tool_is "$TOOL" Bash || { hook_noop; exit 0; }
 
 COMMAND=$(hook_input tool_input.command)
 [ -z "$COMMAND" ] && { hook_noop; exit 0; }
@@ -131,11 +131,38 @@ fi
 # reduces to this shape: peeling stops at the script or task name, not at
 # whatever that script's body goes on to invoke, so it is never mistaken for
 # a direct Biome invocation.
+# _segment_is_biome_direct <segment> [depth] -- the segment runs the biome
+# binary: after peeling wrappers and runners (hook_peel_segment_prefix), the
+# binary is `biome` or a path ending in it (`@biomejs/biome`,
+# `node_modules/@biomejs/biome/bin/biome`). A `bash -c "<script>"` (or sh,
+# zsh, dash) has its quoted script checked the same way, segment by segment,
+# two levels deep.
 _segment_is_biome_direct() {
-	local seg="$1"
+	local seg="$1" depth="${2:-0}" inner shell_re
 	seg="$(hook_peel_segment_prefix "$seg")"
 	[ -z "$seg" ] && return 1
-	[[ "$seg" =~ ^([^[:space:]]*/)?biome([[:space:]]|$) ]]
+	[[ "$seg" =~ ^([^[:space:]]*/)?biome([[:space:]]|$) ]] && return 0
+	shell_re='^([^[:space:]]*/)?(bash|sh|zsh|dash)[[:space:]]+(-[A-Za-z]*[[:space:]]+)*-[A-Za-z]*c[A-Za-z]*[[:space:]]+(.*)'
+	if [ "$depth" -lt 2 ] && [[ "$seg" =~ $shell_re ]]; then
+		inner="${BASH_REMATCH[4]}"
+		local dq='^"([^"]*)"' sq="^'([^']*)'"
+		if [[ "$inner" =~ $dq ]] || [[ "$inner" =~ $sq ]]; then
+			inner="${BASH_REMATCH[1]}"
+		fi
+		local -a saved=("${HOOK_CMD_SEGMENTS[@]}")
+		local _inner_seg found=1
+		HOOK_CMD_SEGMENTS=()
+		hook_split_segments "$inner"
+		for _inner_seg in "${HOOK_CMD_SEGMENTS[@]}"; do
+			if _segment_is_biome_direct "$_inner_seg" $((depth + 1)); then
+				found=0
+				break
+			fi
+		done
+		HOOK_CMD_SEGMENTS=("${saved[@]}")
+		return "$found"
+	fi
+	return 1
 }
 
 HOOK_CMD_SEGMENTS=()
@@ -151,7 +178,11 @@ done
 
 [ "$is_denied" -eq 0 ] && { hook_noop; exit 0; }
 
-DENY_MSG="Direct Biome invocation is denied: it does not resolve this repo's config, so it lints paths the config excludes — in this repo that means .repos/** vendored submodules, which are read-only and can be corrupted. Use the mcp__plugin_silk_savvy-mcp__biome_check MCP tool (write: true applies safe fixes), or the sanctioned Bash path: pnpm lint / pnpm lint:fix / pnpm lint:fix:unsafe at the repo root (yarn/bun/npm equivalents also allowed). In a consumer repo that has its own node_modules/.bin/biome, this deny is a redirect rather than a real hazard — the lint scripts are still the intended path (savvy-web/systems#410)."
+# The MCP tool as the running host spells it (savvy-mcp-biome_check on Copilot).
+BIOME_TOOL=$(hook_tool_name mcp__plugin_silk_savvy-mcp__biome_check 2>/dev/null) || BIOME_TOOL=""
+[ -n "$BIOME_TOOL" ] || BIOME_TOOL="mcp__plugin_silk_savvy-mcp__biome_check"
+
+DENY_MSG="Direct Biome invocation is denied: it does not resolve this repo's config, so it lints paths the config excludes — in this repo that means .repos/** vendored submodules, which are read-only and can be corrupted. Use the ${BIOME_TOOL} MCP tool (write: true applies safe fixes), or the sanctioned Bash path: pnpm lint / pnpm lint:fix / pnpm lint:fix:unsafe at the repo root (yarn/bun/npm equivalents also allowed). In a consumer repo that has its own node_modules/.bin/biome, this deny is a redirect rather than a real hazard — the lint scripts are still the intended path (savvy-web/systems#410)."
 
 hook_deny "$DENY_MSG"
 exit 0

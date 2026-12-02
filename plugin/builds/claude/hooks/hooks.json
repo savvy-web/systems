@@ -21,21 +21,6 @@
 							"bash",
 							"${CLAUDE_PLUGIN_ROOT}/hooks/session-start/orientation.sh"
 						],
-						"timeout": 5
-					}
-				]
-			},
-			{
-				"matcher": "startup",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "env",
-						"args": [
-							"PLUGINFINITY_EVENT=SessionStart",
-							"bash",
-							"${CLAUDE_PLUGIN_ROOT}/hooks/session-start/startup-only.sh"
-						],
 						"timeout": 10
 					}
 				]
@@ -67,6 +52,23 @@
 							"bash",
 							"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use/commit-bash.sh"
 						],
+						"if": "Bash(*commit*)",
+						"timeout": 15
+					}
+				]
+			},
+			{
+				"matcher": "Bash",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "env",
+						"args": [
+							"PLUGINFINITY_EVENT=PreToolUse",
+							"bash",
+							"${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use/commit-bash.sh"
+						],
+						"if": "Bash(*gh pr *)",
 						"timeout": 15
 					}
 				]

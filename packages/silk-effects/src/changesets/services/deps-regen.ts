@@ -22,7 +22,14 @@
  * gap silently destroyed a still-relevant release note before this was
  * fixed (#258) — a devDependency-only diff drops all its rows and was
  * never rewritten, and a changeset an earlier, already-merged PR
- * committed was swept away by an unrelated branch's regen run.
+ * committed was swept away by an unrelated branch's regen run. The one
+ * merge-base file a run ever deletes is a pending pure changeset it merged
+ * into whose composed table came out empty.
+ *
+ * A package with a pending pure dependency changeset committed at the merge
+ * base under its stable name gets ONE file, not a `-2` sibling: the run
+ * merges into it, keeping the pending From (what the last release depended
+ * on) and taking this branch's To (#932). See {@link RegenMerge}.
  *
  * This is the single source of truth for regen/detect: the CLI commands
  * and MCP tools are thin adapters over this service.
@@ -32,7 +39,7 @@
  */
 
 import { basename, join, resolve } from "node:path";
-import type { ChangesetRenderError } from "@effected/changesets";
+import type { ChangesetRenderError, ReleaseType } from "@effected/changesets";
 import { ChangesetFile } from "@effected/changesets";
 import { Git } from "@effected/git";
 import type {
@@ -56,8 +63,8 @@ import {
 	Workspaces,
 } from "@effected/workspaces";
 import { Yaml } from "@effected/yaml";
-import type { Path, Result } from "effect";
-import { Context, Data, Effect, FileSystem, Layer, Option } from "effect";
+import type { Path } from "effect";
+import { Context, Data, Effect, FileSystem, Layer, Option, Result } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 import type { ChangesetConfigShape } from "../../services/ChangesetConfig.js";
 import { ChangesetConfig } from "../../services/ChangesetConfig.js";
@@ -65,16 +72,23 @@ import { ChangesetConfigReader } from "../../services/ChangesetConfigReader.js";
 import { SilkPublishability } from "../../services/SilkPublishability.js";
 import type { GitError } from "../errors.js";
 import { ChangesetIOError, HookReplayError } from "../errors.js";
-import type { RegenPlan, RegenResult } from "../schemas/deps-regen.js";
+import type { DependencyTableRow } from "../schemas/dependency-table.js";
+import type { RegenMerge, RegenPlan, RegenResult } from "../schemas/deps-regen.js";
 import type { WorkspaceDependencyDiff } from "../utils/dep-diff.js";
 import { computeWorkspaceDependencyDiffs } from "../utils/dep-diff.js";
-import { serializeDependencyTableToMarkdown, sortDependencyRows } from "../utils/dependency-table.js";
+import {
+	composeDependencyRows,
+	parseDependencyTable,
+	serializeDependencyTableToMarkdown,
+	sortDependencyRows,
+} from "../utils/dependency-table.js";
 import { gitListChangesetFilesAtRef, gitMergeBase, gitResolveRef, gitShowFileAtRef } from "../utils/git.js";
+import { parseKitMarkdown } from "../utils/markdown-emit.js";
 import { listPublishablePackageNames } from "../utils/publishability.js";
 import type { ConfigInspectorShape } from "./config-inspector.js";
 import { ConfigInspector } from "./config-inspector.js";
 
-export type { CoexistingChangeset, RegenDiffRow, RegenPlan, RegenResult } from "../schemas/deps-regen.js";
+export type { CoexistingChangeset, RegenDiffRow, RegenMerge, RegenPlan, RegenResult } from "../schemas/deps-regen.js";
 
 /* ----------------------------------------------------------------- *
  * Changeset filename helpers (ported verbatim from the CLI command)
@@ -363,16 +377,67 @@ const findMixedDependencyChangesets = (
 	});
 
 /**
- * Render a single-package, patch-bump changeset for a diff whose rows are
- * already resolved (per-side, inside {@link computeWorkspaceDependencyDiffs})
- * and devDep-filtered.
+ * Render a single-package dependency changeset: the branch diff at `patch`,
+ * or, for an entry merging into a pending changeset, its composed rows at
+ * the merged bump. Rows are already resolved (per-side, inside
+ * {@link computeWorkspaceDependencyDiffs}) and devDep-filtered.
  */
-function renderChangesetContent(diff: WorkspaceDependencyDiff): Result.Result<string, ChangesetRenderError> {
-	const table = serializeDependencyTableToMarkdown([...diff.rows]);
+function renderChangesetContent(
+	diff: WorkspaceDependencyDiff,
+	merge: RegenMerge | undefined,
+): Result.Result<string, ChangesetRenderError> {
+	const table = serializeDependencyTableToMarkdown([...(merge?.rows ?? diff.rows)]);
 	return ChangesetFile.renderResult({
-		releases: new Map([[diff.package, "patch"]]),
+		releases: new Map([[diff.package, merge?.bump ?? "patch"]]),
 		summary: `## Dependencies\n\n${table}`,
 	});
+}
+
+/** Release types in ascending order, for "the larger of two bumps". */
+const BUMP_RANK: Readonly<Record<ReleaseType, number>> = { none: 0, patch: 1, minor: 2, major: 3 };
+
+/** The larger of `patch` and every given release type, as a bump a dependency changeset can carry. */
+const largestBump = (types: ReadonlyArray<ReleaseType | undefined>): RegenMerge["bump"] => {
+	let bump: RegenMerge["bump"] = "patch";
+	for (const type of types) {
+		if (type !== undefined && type !== "none" && BUMP_RANK[type] > BUMP_RANK[bump]) bump = type;
+	}
+	return bump;
+};
+
+/**
+ * Read `content` as a pending pure dependency changeset for `pkg`: its
+ * release type and its dependency rows, or `Option.none()` when it is not one
+ * this run can merge into — not pure, another package's, unparseable, with no
+ * dependency table, a table the strict changelog grammar refuses, or two rows
+ * for one `dependency + type` key. Every `none` keeps the file on the
+ * never-overwrite path.
+ *
+ * @internal
+ */
+export function readPendingDependencyChangeset(
+	content: string,
+	pkg: string,
+): Option.Option<{ readonly bump: ReleaseType; readonly rows: ReadonlyArray<DependencyTableRow> }> {
+	const detection = isPureDependencyChangeset(content);
+	if (!detection.isPure || detection.package !== pkg) return Option.none();
+	const parsed = ChangesetFile.parseResult(content);
+	if (Result.isFailure(parsed)) return Option.none();
+	const bump = parsed.success.releases.get(pkg);
+	if (bump === undefined) return Option.none();
+	const rows: DependencyTableRow[] = [];
+	try {
+		for (const node of parseKitMarkdown(parsed.success.summary).children) {
+			if (node.type === "table") rows.push(...parseDependencyTable(node));
+		}
+	} catch {
+		// The kit parse and the strict table grammar throw on malformed input.
+		return Option.none();
+	}
+	if (rows.length === 0) return Option.none();
+	const keys = new Set(rows.map((row) => `${row.dependency}\0${row.type}`));
+	if (keys.size !== rows.length) return Option.none();
+	return Option.some({ bump, rows });
 }
 
 /**
@@ -782,23 +847,31 @@ function makeShape(
 			const authoredOnBranch = (file: string): boolean => !atMergeBase.has(basename(file));
 
 			// Write-target rule. A package's preferred target is its stable
-			// depsChangesetFilename path, but that path is only WRITTEN when it is
-			// free: absent on disk, or a pure-dependency changeset for THIS package
-			// that was authored on this branch. Anything else sitting there is
-			// skipped over to the first free deterministic sibling
-			// (`<name>-deps-2.md`, `-3.md`, …), never overwritten:
-			//   - a file present at the merge base (#258) — typically an earlier,
-			//     merged-but-unreleased regen for the same package whose rows are
-			//     below this branch's diff floor and would otherwise vanish from
-			//     the published CHANGELOG (the changelog renderer aggregates the
-			//     two files' rows at release time, so coexisting is correct);
+			// depsChangesetFilename path. That path is WRITTEN when it is free:
+			// absent on disk, or a pure-dependency changeset for THIS package that
+			// was authored on this branch. It is MERGED INTO when it is a pending
+			// pure-dependency changeset for THIS package committed at the merge
+			// base (#932) — typically an earlier, merged-but-unreleased regen
+			// whose rows run from the last release to the merge base. Overwriting
+			// that file with this branch's merge-base → HEAD rows dropped its rows
+			// from the published CHANGELOG (the #681 data loss), and writing beside
+			// it left two files whose From columns disagree; composing the two
+			// keeps one file whose From is what the last release depended on.
+			// Anything else sitting at the stable path is skipped over to the first
+			// free deterministic sibling (`<name>-deps-2.md`, `-3.md`, …), never
+			// overwritten:
+			//   - a merge-base file this run cannot merge into (not pure for this
+			//     package at the merge base, or a table it cannot parse);
 			//   - a prose or mixed changeset, or another package's pure-dependency
 			//     changeset whose name sanitizes onto the same path;
 			//   - a path already claimed earlier in this plan (two packages that
 			//     sanitize onto one filename).
 			// The candidate sequence is fixed for a given merge base, so a re-run
-			// on the same branch lands on the same sibling and overwrites its own
-			// earlier output in place — no churn.
+			// on the same branch lands on the same file and overwrites its own
+			// earlier output in place — no churn. A merge always composes against
+			// the file AS COMMITTED AT THE MERGE BASE, never the working copy, so
+			// a re-run does not compose with its own earlier output (a row this
+			// branch since moved back would otherwise survive).
 			const pureByFile = new Map(existingPure.map((p) => [p.file, p.package] as const));
 			const claimed = new Set<string>();
 			const isFreeFor = (file: string, pkg: string): Effect.Effect<boolean> =>
@@ -808,21 +881,58 @@ function makeShape(
 					if (owner !== undefined) return owner === pkg;
 					return !(yield* fileExists(file));
 				});
-			const toWrite: Array<{ file: string; package: string; diff: WorkspaceDependencyDiff }> = [];
+			// The pending merge-base changeset at `file` this run merges into, or
+			// none. The working copy must be absent (a regen on this branch
+			// composed it away earlier, or it was deleted) or still a pure
+			// changeset for `pkg`; a working copy turned prose or mixed is the
+			// author's and stays untouched.
+			const pendingAt = (file: string, pkg: string) =>
+				Effect.gen(function* () {
+					if (claimed.has(file) || authoredOnBranch(file)) return Option.none();
+					const onDisk = yield* fs.readFileString(file).pipe(Effect.option);
+					const working = Option.flatMap(onDisk, (text) => readPendingDependencyChangeset(text, pkg));
+					if (Option.isSome(onDisk) && Option.isNone(working)) return Option.none();
+					const committed = yield* gitShowFileAtRef(resolvedCwd, fromRef, `./.changeset/${basename(file)}`).pipe(
+						Effect.provide(provideGit),
+					);
+					return Option.map(
+						Option.flatMap(committed, (text) => readPendingDependencyChangeset(text, pkg)),
+						(pending) => ({
+							present: Option.isSome(onDisk),
+							rows: pending.rows,
+							bump: largestBump([pending.bump, Option.getOrUndefined(working)?.bump]),
+						}),
+					);
+				});
+			const toWrite: Array<{ file: string; package: string; diff: WorkspaceDependencyDiff; merge?: RegenMerge }> = [];
+			const emptied: Array<{ file: string; package: string }> = [];
 			for (const diff of resolved) {
 				const stable = depsChangesetFilename(diff.package);
 				const stem = stable.slice(0, -".md".length);
 				let file = join(changesetDir, stable);
+				const pending = yield* pendingAt(file, diff.package);
+				if (Option.isSome(pending)) {
+					const rows = composeDependencyRows(pending.value.rows, diff.rows);
+					claimed.add(file);
+					toWrite.push({ file, package: diff.package, diff, merge: { rows, bump: pending.value.bump } });
+					// Composed to nothing: the pending file goes, the plan still
+					// carries the branch diff (deps detect reads it).
+					if (rows.length === 0 && pending.value.present) emptied.push({ file, package: diff.package });
+					continue;
+				}
 				for (let n = 2; !(yield* isFreeFor(file, diff.package)); n++) {
 					file = join(changesetDir, `${stem}-${n}.md`);
 				}
 				claimed.add(file);
 				toWrite.push({ file, package: diff.package, diff });
 			}
-			// Every chosen target is by construction either absent or a
-			// branch-authored pure changeset for the same package, overwritten IN
-			// PLACE by execute()'s write pass — so it must never also appear in
-			// toDelete (delete runs after write and would destroy the fresh content).
+			// Every chosen target is by construction either absent, a
+			// branch-authored pure changeset for the same package, or the pending
+			// merge-base changeset this run merges into — overwritten IN PLACE by
+			// execute()'s write pass — so it must never also appear in toDelete
+			// (delete runs after write and would destroy the fresh content). The
+			// one exception is a merge that composed to an empty table: execute()
+			// writes nothing for it, and it is deleted here instead.
 			const writeTargets = claimed;
 
 			// With explicit targets, only delete pure changesets for those packages
@@ -831,14 +941,18 @@ function makeShape(
 			// file was authored on this branch (not present at the merge base) AND
 			// that is not this run's write target for the package. Excluded
 			// packages, packages with no surviving diff rows, and merge-base files
-			// keep their existing changesets untouched.
-			const toDelete = existingPure.filter(
-				(p) =>
-					inScopeFor(p.package) &&
-					rewrittenPackages.has(p.package) &&
-					authoredOnBranch(p.file) &&
-					!writeTargets.has(p.file),
-			);
+			// keep their existing changesets untouched — except a merge-base file
+			// this run merged into and composed to nothing.
+			const toDelete = [
+				...existingPure.filter(
+					(p) =>
+						inScopeFor(p.package) &&
+						rewrittenPackages.has(p.package) &&
+						authoredOnBranch(p.file) &&
+						!writeTargets.has(p.file),
+				),
+				...emptied,
+			];
 
 			return { toDelete, toWrite, skippedMixed, coexisting };
 		});
@@ -852,17 +966,21 @@ function makeShape(
 			const deleted: string[] = [];
 			const written: string[] = [];
 			// Write the fresh changesets first, then remove the stale ones. Each
-			// `toWrite` entry targets a path plan() proved free — absent, or a
-			// branch-authored pure changeset for the same package — and never a
-			// member of `toDelete`, so a write here is an in-place overwrite of
-			// this run's own output, never a collision with a merge-base file, a
-			// prose changeset, or another package. An interrupted run therefore
+			// `toWrite` entry targets a path plan() proved free — absent, a
+			// branch-authored pure changeset for the same package, or the pending
+			// merge-base changeset it merges into (#932) — and never a member of
+			// `toDelete`, so a write here is an in-place overwrite of this run's
+			// own output or a composed rewrite that keeps every pending row, never
+			// a collision with a prose changeset or another package. An interrupted run therefore
 			// still leaves either the old content (write not yet reached) or the
 			// new content (write landed) at that path, never nothing — and every
 			// stale changeset stays in place until its own delete succeeds. Writes
 			// fail loudly; deletes are tolerant.
 			for (const entry of plan.toWrite) {
-				yield* Effect.fromResult(renderChangesetContent(entry.diff)).pipe(
+				// A merge that composed to nothing writes nothing: its file is in
+				// toDelete.
+				if (entry.merge !== undefined && entry.merge.rows.length === 0) continue;
+				yield* Effect.fromResult(renderChangesetContent(entry.diff, entry.merge)).pipe(
 					Effect.flatMap((content) => fs.writeFileString(entry.file, content)),
 					Effect.mapError((e) => new ChangesetIOError({ path: entry.file, operation: "write", reason: String(e) })),
 				);

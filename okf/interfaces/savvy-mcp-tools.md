@@ -19,12 +19,14 @@ sources:
     resource: ../../packages/mcp/src/tools/biome-check.ts
   - id: mcp-repos-tools
     resource: ../../packages/mcp/src/tools
+  - id: mcp-guard
+    resource: ../../packages/mcp/src/guard.ts
 generated:
   by: okfit/claude-code
-  at: 2026-11-10T21:34:34Z
+  at: 2026-12-02T19:08:42Z
 x-okfit-integrity:
   generated:
-    body: 472f112df02f5528
+    body: 4aad26c4939c6400
 ---
 
 # savvy-mcp tool surface
@@ -53,6 +55,30 @@ Every tool
 carries all four MCP hints (`readOnlyHint`/`destructiveHint`/`idempotentHint`/
 `openWorldHint`); seven of the ten are read-only and idempotent, three are
 documented mutating exceptions.[^mcp-tools]
+
+## `cwd` selects the workspace
+
+Every tool takes an optional `cwd`: the absolute path of a directory in the
+project's workspace, usually the project root. For the nine workspace tools
+(every tool but `biome_check`) it selects the workspace the call runs
+against: the server resolves that directory's workspace root per call and
+runs the tool against a runtime built for that root, so one server can serve
+several workspaces. Omitted, the server's own project directory is used.
+Pass `cwd` whenever the server may not have been started in your project:
+GitHub Copilot starts it in the plugin root. A workspace tool called without
+`cwd` while the server's own directory is in no workspace fails with an
+`isError` result saying the server found no workspace in its project
+directory and that the caller must pass `cwd` set to the project root; call
+it again with `cwd`. An explicit `cwd` that is in no workspace gets the
+tool's own not-found error instead. `biome_check` needs no workspace: its
+`cwd` is the directory to run from (the server's project directory, a
+directory inside it, or a git worktree of the same repository). When the
+server's own directory is in no workspace (the Copilot plugin root), pass
+`biome_check` a `cwd` set to the project root: the run is contained to that
+workspace's root. A server inside a workspace never widens its containment
+root, so a `cwd` in another repository is still refused.
+`SERVER_INSTRUCTIONS` and every tool's `cwd` description say all of
+this.[^mcp-guard][^mcp-server]
 
 ## workspace_info — read-only
 
@@ -123,15 +149,22 @@ Each write lands at a stable, package-derived path —
 `.changeset/<scope>-<name>-deps.md` (unscoped: `<name>-deps.md`) — when
 that path is free: absent, or a pure-dependency changeset for the same
 package authored on this branch, which a re-run overwrites in place so an
-unchanged diff produces no file churn. A path that is not free is skipped
+unchanged diff produces no file churn. A pending pure-dependency changeset
+for the same package committed at the merge base under the stable name (an
+earlier, merged-but-unreleased regen) is merged into instead: the file keeps
+its From column, takes this branch's To, drops any row whose From equals
+its To, and carries the largest of its own bump, the working copy's and
+`patch` (#932). A path that is not free and not mergeable is skipped
 to the first free deterministic sibling (`…-deps-2.md`, `-3.md`) and never
-overwritten: a file present at the merge base (an earlier, merged-but-
-unreleased regen whose rows the changelog aggregates at release), a prose
-or mixed changeset, another package's file, or a name already claimed in
-the same plan. Any legacy random-named pure-dependency changeset for that
+overwritten: a prose or mixed changeset, another package's file, a name
+already claimed in the same plan, or a merge-base file whose table cannot
+be parsed. Any legacy random-named pure-dependency changeset for that
 package is deleted on the first regen that rewrites it. The merge-base
-guard (#258) therefore holds on both paths: a changeset present at the
-merge base is neither deleted nor overwritten. A bare call with `dryRun: true` only computes the plan and
+guard (#258) still holds: a merge-base changeset is never overwritten with
+this branch's rows alone, since every pending row is composed into the
+rewrite, and it is deleted only when the merge composes it to an empty
+table. Each write entry in the plan carries an optional `merge`
+key with the composed rows and bump. A bare call with `dryRun: true` only computes the plan and
 writes nothing. Every write lands under `.changeset/*.md` and is
 git-reversible.[^mcp-changeset-tools]
 
@@ -221,3 +254,4 @@ never mutate `.repos/**` by any other route.[^mcp-repos-tools]
 [^mcp-changeset-tools]: `../../packages/mcp/src/tools` (the five `changeset_*` tool modules)
 [^mcp-biome-check]: `../../packages/mcp/src/tools/biome-check.ts`
 [^mcp-repos-tools]: `../../packages/mcp/src/tools` (`repos-inspect.ts` and `repos-manage.ts`)
+[^mcp-guard]: `../../packages/mcp/src/guard.ts`

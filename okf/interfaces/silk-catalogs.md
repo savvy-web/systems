@@ -17,8 +17,8 @@ x-okfit-integrity:
     body: b97a9719d9c7f249
   verified:
     by: human:spencer
-    at: 2026-11-28T21:38:34Z
-    content: b69ac3c148a2cfc8
+    at: 2026-12-02T17:44:26Z
+    content: edb5a5cb3432aab0
 verified:
   - by: human:spencer
     at: 2026-11-10T15:59:52Z
@@ -28,6 +28,8 @@ verified:
     at: 2026-11-25T19:23:10Z
   - by: human:spencer
     at: 2026-11-28T21:38:34Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 ---
 
 # @savvy-web/pnpm-plugin-silk catalog names
