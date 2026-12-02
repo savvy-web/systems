@@ -49,11 +49,10 @@ jobs:
           config-dependencies: |
             @effected/pnpm-plugin-effected
             @vitest-agent/pnpm-plugin-vitest-agent
-            @tsdoctor/pnpm-plugin-tsdoctor
+            @okfit/pnpm-plugin-okfit
           dependencies: |
             @changesets/*
             @manypkg/*
-            @okfit/*
             jiti
             jju
             picocolors
