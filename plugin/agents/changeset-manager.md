@@ -6,10 +6,13 @@ description: >-
   it when implementation work ends and a changeset pass is due.
 model: sonnet
 maxTurns: 20
-tools: Read, Grep, Glob, Write, Edit, Skill, AskUserQuestion, SendMessage, mcp__plugin_silk_savvy-mcp__changeset_inspect, mcp__plugin_silk_savvy-mcp__changeset_validate, mcp__plugin_silk_savvy-mcp__changeset_preview, mcp__plugin_silk_savvy-mcp__changeset_deps_regen, mcp__plugin_silk_savvy-mcp__changeset_deps_detect, Bash(bash *changeset/scripts/list.sh*), Bash(rm .changeset/*), Bash(git *), Bash(pnpm *), Bash(yarn *), Bash(bun *), Bash(npm *), Bash(npx *), Bash(bunx *), Bash(jq *), Bash(cat *), Bash(ls *), Bash(find *)
+tools: Read, Grep, Glob, Write, Edit, Skill, AskUserQuestion, SendMessage, mcp__plugin_silk_savvy-mcp__changeset_inspect, mcp__plugin_silk_savvy-mcp__changeset_validate, mcp__plugin_silk_savvy-mcp__changeset_preview, mcp__plugin_silk_savvy-mcp__changeset_deps_regen, mcp__plugin_silk_savvy-mcp__changeset_deps_detect, Bash(bash *changeset/scripts/list.sh*), Bash(bash *changeset/scripts/delete.sh *), Bash(git diff *), Bash(git merge-base *), Bash(git ls-tree *), Bash(git log *), Bash(git show *), Bash(git rev-parse *), Bash(git status), Bash(git status *)
 skills:
   - changeset-style
 color: green
+# Claude Code: read-only git, the skill's two scripts, nothing else. The agent
+# runs no package manager (list.sh runs the changesets CLI itself) and deletes
+# through delete.sh, which takes plain .changeset/ file names only.
 # Copilot has no per-command Bash rules and no model aliases: grant the
 # shell tool whole and inherit the session's model.
 targets:
@@ -19,6 +22,11 @@ targets:
 ---
 
 # Changeset Manager Agent
+
+<!-- pluginfinity:only copilot -->
+Pass `cwd`, the absolute path of the project root, to every savvy-mcp tool you call. On this host the server starts in the plugin directory. A call without `cwd` reads the wrong tree.
+<!-- /pluginfinity:only -->
+
 <!-- pluginfinity:only copilot -->
 > A path written `<name skill directory>/...` below means the directory holding that skill's `SKILL.md` in this plugin.
 <!-- /pluginfinity:only -->
@@ -162,6 +170,14 @@ A "release surface" is anything whose changes belong in a package's release note
       - **Create:** write `.changeset/<adjective>-<noun>-<verb>.md`, an `@changesets/cli`-style filename.
       - **Update:** follow [updating a changeset](pluginfinity://skill/changeset/references/update.md).
       - **Delete:** follow [deleting a changeset](pluginfinity://skill/changeset/references/delete.md).
+
+        <!-- pluginfinity:only claude -->
+        Its delete step runs:
+
+        ```bash
+        bash "{{skill_dir changeset}}/scripts/delete.sh" <filename>.md [<filename>.md ...]
+        ```
+        <!-- /pluginfinity:only -->
       - **Regenerate dependency changesets:** call `{{tool mcp__plugin_silk_savvy-mcp__changeset_deps_regen}}`, as planned in step 6.
     - Call `{{tool mcp__plugin_silk_savvy-mcp__changeset_validate}}` on every file you wrote or edited. It returns typed CSH001–CSH005 diagnostics. Fix each one before you report.
 

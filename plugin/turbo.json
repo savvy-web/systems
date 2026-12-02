@@ -10,7 +10,9 @@
 				"agents/**",
 				"hooks/**",
 				"bin/**",
-				"monitors/**"
+				"monitors/**",
+				"scripts/**",
+				"../packages/mcp/package.json"
 			],
 			"outputs": ["builds/**"]
 		}

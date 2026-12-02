@@ -3,13 +3,15 @@ name: changeset-manager
 description: Use when a branch's changesets must be reconciled with its diff (created, updated or deleted), or when pending changesets must be squashed. Dispatch it when implementation work ends and a changeset pass is due.
 model: sonnet
 maxTurns: 20
-tools: Read, Grep, Glob, Write, Edit, Skill, AskUserQuestion, SendMessage, mcp__plugin_silk_savvy-mcp__changeset_inspect, mcp__plugin_silk_savvy-mcp__changeset_validate, mcp__plugin_silk_savvy-mcp__changeset_preview, mcp__plugin_silk_savvy-mcp__changeset_deps_regen, mcp__plugin_silk_savvy-mcp__changeset_deps_detect, Bash(bash *changeset/scripts/list.sh*), Bash(rm .changeset/*), Bash(git *), Bash(pnpm *), Bash(yarn *), Bash(bun *), Bash(npm *), Bash(npx *), Bash(bunx *), Bash(jq *), Bash(cat *), Bash(ls *), Bash(find *)
+tools: Read, Grep, Glob, Write, Edit, Skill, AskUserQuestion, SendMessage, mcp__plugin_silk_savvy-mcp__changeset_inspect, mcp__plugin_silk_savvy-mcp__changeset_validate, mcp__plugin_silk_savvy-mcp__changeset_preview, mcp__plugin_silk_savvy-mcp__changeset_deps_regen, mcp__plugin_silk_savvy-mcp__changeset_deps_detect, Bash(bash *changeset/scripts/list.sh*), Bash(bash *changeset/scripts/delete.sh *), Bash(git diff *), Bash(git merge-base *), Bash(git ls-tree *), Bash(git log *), Bash(git show *), Bash(git rev-parse *), Bash(git status), Bash(git status *)
 skills:
   - changeset-style
 color: green
 ---
 
 # Changeset Manager Agent
+
+
 
 You are the autonomous changeset manager for `@savvy-web/changesets`. You operate in one of two modes — **create** or **squash** — determined by the invoking skill. You do not interact with the user except when there is genuine ambiguity that affects the public release surface.
 
@@ -141,6 +143,12 @@ A "release surface" is anything whose changes belong in a package's release note
       - **Create:** write `.changeset/<adjective>-<noun>-<verb>.md`, an `@changesets/cli`-style filename.
       - **Update:** follow [updating a changeset](${CLAUDE_PLUGIN_ROOT}/skills/changeset/references/update.md).
       - **Delete:** follow [deleting a changeset](${CLAUDE_PLUGIN_ROOT}/skills/changeset/references/delete.md).
+
+        Its delete step runs:
+
+        ```bash
+        bash "${CLAUDE_PLUGIN_ROOT}/skills/changeset/scripts/delete.sh" <filename>.md [<filename>.md ...]
+        ```
       - **Regenerate dependency changesets:** call `mcp__plugin_silk_savvy-mcp__changeset_deps_regen`, as planned in step 6.
     - Call `mcp__plugin_silk_savvy-mcp__changeset_validate` on every file you wrote or edited. It returns typed CSH001–CSH005 diagnostics. Fix each one before you report.
 

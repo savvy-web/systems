@@ -74,6 +74,13 @@ bash "<skill base directory>/scripts/commit.sh" <message-file> -- -S
 and the commit-msg hook for the actual commit. If a hook seems wrong, fix
 the hook; do not bypass it.
 
+In a repository with an `okf/` bundle and a local `okfit` install, the
+pre-commit hook also runs `okfit sync --staged`. It stamps `generated.at` on
+every staged concept and adds the stamp to the same commit. A
+`generated-at-drift` warning from `okfit validate` on a staged concept clears
+when you commit. Do not run `okfit sync` by hand first. If the sync fails, the
+commit fails.
+
 ### Which repository the commit lands in
 
 Your working directory decides. `commit.sh` and `validate-message.sh` use the git repository that holds your cwd, and inside a linked worktree that is the worktree, never the primary checkout. `CLAUDE_PROJECT_DIR` and `SILK_PROJECT_DIR` never override it. To commit in another repository, `cd` into it first:

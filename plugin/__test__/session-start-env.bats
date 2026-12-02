@@ -7,7 +7,7 @@
 # The PRODUCER is the generated SessionStart runner, lib/pluginfinity/env-run.sh,
 # which pluginfinity adds as the first SessionStart entry. It runs
 # scripts/env-setup.sh from the project (detect_package_manager, shared with
-# startup-only.sh through hooks/lib/silk/hook-env.sh), applies the project's
+# orientation.sh through hooks/lib/silk/hook-env.sh), applies the project's
 # .env/.env.local and the ambient environment, writes the session values file,
 # points the project at the session and, on Claude Code only, appends the
 # exports to CLAUDE_ENV_FILE. This replaces orientation.sh's hand-rolled
@@ -215,21 +215,20 @@ STUB
 }
 
 @test "reader hook: SILK_SKIP_CHANGESET_NUDGE from the session silences the Stop nudge" {
-	for SILK_TARGET in $SILK_TARGETS; do
+	# The Copilot build registers no Stop hook (D12).
+	for SILK_TARGET in claude; do
 	silk_setup "$SILK_TARGET"
 	init_push_repo >/dev/null
 	repo_commit "$CLAUDE_PROJECT_DIR" "feat: work" src/a.ts
 	local envelope="${SILK_TMP}/stop.json"
 	jq --arg d "$CLAUDE_PROJECT_DIR" '.cwd = $d' "${FIXTURES_DIR}/stop.changeset-nudge.json" > "$envelope"
-	# Control: unseeded, the nudge speaks (Claude Code; Copilot ignores Stop
-	# systemMessage and answers {}).
+	# Control: unseeded, the nudge speaks.
 	silk_run "hooks/stop/changeset-nudge.sh" "$envelope"
 	[ "$status" -eq 0 ]
-	if [ "$SILK_TARGET" = claude ]; then
-		[ -n "$(jq -r '.systemMessage // empty' <<<"$output")" ]
-		# The debounce marker would silence the next run on its own: clear it.
-		rm -rf "${HOME}/.claude/session-env"
-	fi
+	[ -n "$(jq -r '.systemMessage // empty' <<<"$output")" ]
+	# The debounce marker would silence the next run on its own: clear it
+	# (silk_marker_dir: the plugin data directory, else the state directory).
+	rm -rf "${CLAUDE_PLUGIN_DATA:-${XDG_STATE_HOME}/pluginfinity/silk}/sessions"
 	local seed="${SILK_TMP}/seed.env"
 	printf 'SILK_SKIP_CHANGESET_NUDGE=1\n' > "$seed"
 	silk_run "hooks/stop/changeset-nudge.sh" "$envelope" --session-env "$seed"
@@ -239,7 +238,8 @@ STUB
 }
 
 @test "reader hook: a project .env SILK_SKIP_CHANGESET_NUDGE=1 silences the nudge with no session values" {
-	for SILK_TARGET in $SILK_TARGETS; do
+	# The Copilot build registers no Stop hook (D12).
+	for SILK_TARGET in claude; do
 	silk_setup "$SILK_TARGET"
 	init_push_repo >/dev/null
 	repo_commit "$CLAUDE_PROJECT_DIR" "feat: work" src/a.ts

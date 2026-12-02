@@ -12,10 +12,10 @@ sources:
     resource: ../../packages/silk-effects/src/repos/services
 generated:
   by: okfit/claude-code
-  at: 2026-10-07T16:26:44Z
+  at: 2026-12-02T17:45:43Z
 x-okfit-integrity:
   generated:
-    body: 3403e1aafbe3eee8
+    body: 91ad1f2c2e4b12a3
 ---
 
 # Handling vendored reference repos under .repos/
@@ -30,9 +30,11 @@ Re-pin a vendored repo whenever the dependency it mirrors bumps. `.repos/config.
 
 Verify any Effect v4 API against the vendored `.repos/effect` source or the installed release — never against v3 memory or a v3-shaped recollection. The vendored checkout is pinned to the tag matching the `effect` catalog entry; when the installed version and the pin disagree, `node_modules` wins.
 
+Treat a git submodule outside `.repos/` as out of scope. The Repos tooling owns only `.gitmodules` sections whose path lies strictly beneath the fixed `.repos/` root (no configurable root exists), so a foreign submodule, such as okfit's mounted bundle at `bundles/shared`, never reports drift (no `orphanGitmodulesEntry`), is never listed in `.repos/config.json`, and is left byte-identical by every `savvy repos`/`repos_manage` action. Do not try to manage one through them: an explicit request naming it fails with a typed `RepoNotFoundError` or `ReposConfigError`. Commit any edit to a foreign section of `.gitmodules` before running `add`, `remove`, `rename` or `sync`, because those stage the whole file.[^silk-effects-repos]
+
 When a false-positive guard denial or missed drift occurs, resolve it through the same path the guard names: `repos_inspect` to see current state, then `repos_manage`/`savvy repos` to reconcile — never a manual filesystem workaround.[^plugin-repos]
 
 See [vendored-repos-lockdown](../decisions/vendored-repos-lockdown.md) for why the boundary is OS permissions rather than guards alone, [silk-plugin](../modules/silk-plugin.md) for the guard and monitor implementation, and [silk-effects](../modules/silk-effects.md) for the `Repos` namespace this convention governs.
 
 [^plugin-repos]: `../../plugin/skills/repos/SKILL.md` — the guard hooks it fronts are `../../plugin/hooks/pre-tool-use/repos-fs-guard.sh`, `repos-bash-guard.sh`, `repos-mcp-guard.sh`
-[^silk-effects-repos]: `../../packages/silk-effects/src/repos/services` — `lockdown.ts` (the `Repos.ReposLockdown` chmod boundary) and `drift.ts` (`checkoutDiverged` detection)
+[^silk-effects-repos]: `../../packages/silk-effects/src/repos/services` — `lockdown.ts` (the `Repos.ReposLockdown` chmod boundary) and `drift.ts` (`checkoutDiverged` detection, and `isVendoredPath`, the `.repos/` scope test)

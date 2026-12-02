@@ -525,11 +525,79 @@ _assert_denied() {
 	_probe "biome check ." "deny-message-contract"
 	local reason
 	reason="$(_reason "$output")"
-	[[ "$reason" == *"mcp__plugin_silk_savvy-mcp__biome_check"* ]]
+	# The tool as the host spells it (the dedicated test below pins both).
+	[[ "$reason" == *"biome_check"* ]]
 	[[ "$reason" == *"pnpm lint"* ]]
 	[[ "$reason" == *"pnpm lint:fix"* ]]
 	[[ "$reason" == *"pnpm lint:fix:unsafe"* ]]
 	[[ "$reason" != *"pnpm exec biome"* ]]
 	[[ "$reason" == *".repos"* ]]
+	done
+}
+
+# D4: runner flags, xargs, a shell's -c script and node all reach the binary.
+@test "runner flags, xargs, bash -c and node routes to the binary: denied" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	local cmd i=0
+	while IFS= read -r cmd; do
+		i=$((i + 1))
+		_probe "$cmd" "d4-$i"
+		_assert_denied || {
+			echo "not denied: $cmd" >&2
+			return 1
+		}
+	done <<'CMDS'
+pnpm --filter @savvy-web/cli exec biome check .
+pnpm -C packages/cli exec biome check
+pnpm -r exec biome check
+pnpm -w exec biome check
+pnpm --filter=@savvy-web/cli exec biome check
+npx --yes @biomejs/biome check
+npx -y @biomejs/biome check
+find . -name '*.ts' | xargs biome check --write
+git ls-files | xargs -0 -n 1 biome check
+bash -c "biome check --write ."
+sh -c 'pnpm exec biome check'
+bash -lc "cd packages/cli && biome check"
+node node_modules/@biomejs/biome/bin/biome check
+CMDS
+	done
+}
+
+@test "the sanctioned scripts behind runner flags stay allowed" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	local cmd i=0
+	while IFS= read -r cmd; do
+		i=$((i + 1))
+		_probe "$cmd" "d4ok-$i"
+		_assert_allowed || {
+			echo "denied: $cmd" >&2
+			return 1
+		}
+	done <<'CMDS'
+pnpm lint
+pnpm lint:fix
+pnpm lint:fix:unsafe
+pnpm -w lint
+pnpm --filter @savvy-web/cli lint
+bash -c "pnpm lint"
+node scripts/biome-report.mjs
+xargs -n 1 echo biome
+CMDS
+	done
+}
+
+@test "the deny names the biome tool as the host spells it" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	_probe "biome check ." "d14"
+	[ "$(_decision "$output")" = "deny" ]
+	if [ "$SILK_TARGET" = copilot ]; then
+		[[ "$(_reason "$output")" == *"savvy-mcp-biome_check"* ]]
+	else
+		[[ "$(_reason "$output")" == *"mcp__plugin_silk_savvy-mcp__biome_check"* ]]
+	fi
 	done
 }

@@ -20,6 +20,10 @@
 
 load common
 
+# Claude Code only: the Copilot build does not register this hook (D12):
+# its only answer is PreToolUse context, which Copilot ignores. The last test pins that.
+SILK_TARGETS="claude"
+
 HOOK="hooks/pre-tool-use/biome-prefer-mcp.sh"
 DENY_HOOK="hooks/pre-tool-use/biome-direct-deny.sh"
 
@@ -237,4 +241,32 @@ _decision() {
 	[ "$denies" -ge 6 ]
 	if silk_supports context; then [ "$reminders" -ge 2 ]; fi
 	done
+}
+
+@test "the Copilot build does not register pre-tool-use/biome-prefer-mcp.sh" {
+	run jq -e '[.. | strings | select(test("pre-tool-use/biome-prefer-mcp.sh"))] | length > 0' "$PLUGIN_DIR/builds/copilot/com.github.copilot/hooks/hooks.json"
+	[ "$status" -ne 0 ]
+	jq -e '[.. | strings | select(test("pre-tool-use/biome-prefer-mcp.sh"))] | length > 0' "$PLUGIN_DIR/builds/claude/hooks/hooks.json" >/dev/null
+}
+
+# D14: the once-per-session marker lives in the plugin data directory, never
+# under ~/.claude/session-env/.
+@test "the marker goes under CLAUDE_PLUGIN_DATA, not ~/.claude" {
+	silk_setup claude
+	biome_project
+	export CLAUDE_PLUGIN_DATA="${SILK_TMP}/plugin-data"
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-lint.json"
+	[ "$status" -eq 0 ]
+	[ ! -e "${HOME}/.claude/session-env" ]
+	[ -n "$(find "${CLAUDE_PLUGIN_DATA}/sessions" -name 'biome-prefer-mcp.nudged' 2>/dev/null)" ]
+}
+
+@test "with no data directory, the marker falls back to the pluginfinity state directory" {
+	silk_setup claude
+	biome_project
+	unset CLAUDE_PLUGIN_DATA
+	script_run "${FIXTURES_DIR}/pretooluse.biome-script-lint.json"
+	[ "$status" -eq 0 ]
+	[ ! -e "${HOME}/.claude/session-env" ]
+	[ -n "$(find "${XDG_STATE_HOME}/pluginfinity/silk/sessions" -name 'biome-prefer-mcp.nudged' 2>/dev/null)" ]
 }

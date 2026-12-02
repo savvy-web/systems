@@ -24,13 +24,15 @@ verified:
     at: 2026-10-07T16:22:37Z
   - by: human:spencer
     at: 2026-10-13T17:19:17Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 x-okfit-integrity:
   generated:
     body: 2986f3a19123cfbc
   verified:
     by: human:spencer
-    at: 2026-10-13T17:19:17Z
-    content: fa21b9d1b116ee38
+    at: 2026-12-02T17:44:26Z
+    content: 568d1a77431122a1
 ---
 
 # Build the silk plugin from one pluginfinity source for two hosts

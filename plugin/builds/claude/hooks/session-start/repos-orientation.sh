@@ -10,8 +10,11 @@ set -euo pipefail
 # hook_project_dir (envelope .cwd first -- worktree-correct, see
 # savvy-web/systems#274). No .repos/config.json manifest -> hook_noop.
 #
-# Runs `savvy repos sync --cwd "$PROJECT_DIR"` first, as a best-effort
-# side-effect, behind an INTERNAL watchdog (SILK_REPOS_SYNC_TIMEOUT, default
+# On a fresh session only (source `startup`; Copilot says `new`), runs
+# `savvy repos sync --cwd "$PROJECT_DIR"` first, as a best-effort
+# side-effect. A resume or a compact keeps the checkouts the session already
+# has, so re-syncing there only costs time; the context still renders on
+# every source. The sync runs behind an INTERNAL watchdog (SILK_REPOS_SYNC_TIMEOUT, default
 # 6s -- well under this hook's own hooks.json timeout of 10s) so a hung fetch
 # can never make the harness kill the whole hook mid-flight. Sync NEVER gates
 # the context block: the <vendored_repos> block always renders from the
@@ -50,55 +53,50 @@ if ! jq -e '.repos' "$MANIFEST" >/dev/null 2>&1; then
 	exit 0
 fi
 
-# Step 2: run `savvy repos sync` behind an internal watchdog. SYNC_OK tracks
-# the outcome for the header line below; it never blocks context emission.
+# Step 2: on a fresh session, run `savvy repos sync` behind an internal
+# watchdog. SYNC_STATE (synced, failed, skipped) feeds the header line below;
+# it never blocks context emission.
 #
 # No process in this subtree may be left as an orphan holding an inherited
 # file descriptor: whatever launches this hook (bats `run`, the Claude Code
 # harness) may have duplicated its own capture pipe onto a descriptor above
 # fd 2 for its own bookkeeping (bats-core does exactly this: `exec 3<&1`).
 # Redirecting fd 1/2 on a spawned process does not touch that descriptor, so
-# the only reliable fix is to make sure nothing in this subtree outlives
-# run_sync -- an orphan that lingers for even a few seconds holds every
-# inherited fd open that long, and the caller blocks on it.
+# nothing in this subtree may outlive run_sync.
 #
-# reap <pid> -- kill <pid> AND every process it has spawned (the runner --
-# npx/pnpm exec/bunx -- can itself fork a further process for the real CLI,
-# and `kill <pid>` only ever signals that one process). Children must be
-# enumerated with `pgrep -P` BEFORE <pid> is killed: once a process exits,
-# its children are immediately reparented (typically to PID 1), so a
-# `pgrep -P <pid>` issued after the kill no longer finds them -- the PIDs
-# have to be captured first and killed by those captured PIDs directly.
-reap() {
-	local target="$1" kids
-	kids=$(pgrep -P "$target" 2>/dev/null || true)
-	kill "$target" 2>/dev/null || true
-	if [ -n "$kids" ]; then
-		# shellcheck disable=SC2086  # word-split intentionally: kids is a
-		# newline-separated PID list, each PID its own kill argument.
-		kill $kids 2>/dev/null || true
-	fi
+# The runner (npx, pnpm exec, bunx) forks the real CLI, which can fork git,
+# so killing one PID or its direct children is not enough. `set -m` puts each
+# background job in its own process group, and `kill -- -<pgid>` signals the
+# whole group, grandchildren included.
+kill_group() {
+	kill -- "-$1" 2>/dev/null || kill "$1" 2>/dev/null || true
 }
 
 # Resolve the runner from the project: Copilot runs hooks from the plugin root.
 RUNNER=$(silk_cli_runner)
 
-SYNC_OK=1
+SYNC_STATE=skipped
 run_sync() {
-	$RUNNER savvy repos sync --cwd "$PROJECT_DIR" >/dev/null 2>&1 &
+	SYNC_STATE=synced
+	set -m
+	$RUNNER savvy repos sync --cwd "$PROJECT_DIR" </dev/null >/dev/null 2>&1 &
 	local pid=$!
 	# The watchdog's own stdio is detached (`</dev/null >/dev/null 2>&1`)
 	# BEFORE its `sleep` starts, so a slow-to-reap watchdog can never inherit
 	# a live copy of the hook's real stdout in the first place.
-	( sleep "${SILK_REPOS_SYNC_TIMEOUT:-6}"; reap "$pid" ) </dev/null >/dev/null 2>&1 &
+	( sleep "${SILK_REPOS_SYNC_TIMEOUT:-6}"; kill_group "$pid" ) </dev/null >/dev/null 2>&1 &
 	local watchdog=$!
-	if ! wait "$pid"; then SYNC_OK=0; fi
-	reap "$watchdog"
+	set +m
+	if ! wait "$pid" 2>/dev/null; then SYNC_STATE=failed; fi
+	kill_group "$watchdog"
+	wait "$watchdog" 2>/dev/null || true
 }
-run_sync
+case "$(hook_input source)" in
+	startup | new) run_sync ;;
+esac
 
 # Step 3: build the context block from the manifest -- unconditionally,
-# regardless of SYNC_OK. One compact JSON record per repo (full + overflow
+# regardless of SYNC_STATE. One compact JSON record per repo (full + overflow
 # renderings); a bash loop below accumulates full blocks in manifest order
 # until the 2000-char budget would be exceeded, then switches to the one-line
 # overflow form for that repo and everything after it.
@@ -139,11 +137,11 @@ done <<< "$RECORDS"
 
 # Step 4: header (contract line + sync outcome), then the per-repo body.
 CONTRACT_LINE=".repos/** is read-only vendored reference source; repos_inspect to look, repos_manage to act"
-if [ "$SYNC_OK" -eq 1 ]; then
-	SYNC_LINE="synced"
-else
-	SYNC_LINE="sync failed or timed out — content may be missing; run: savvy repos sync"
-fi
+case "$SYNC_STATE" in
+	synced) SYNC_LINE="synced" ;;
+	failed) SYNC_LINE="sync failed or timed out — content may be missing; run: savvy repos sync" ;;
+	*) SYNC_LINE="synced at session start; run savvy repos sync to refresh" ;;
+esac
 
 CONTEXT=$(cat <<CONTEXT
 <vendored_repos>

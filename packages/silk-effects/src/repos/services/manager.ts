@@ -19,7 +19,7 @@ import type {
 	ReposSyncReport,
 } from "../schemas/reports.js";
 import { ReposConfigStore } from "./config-store.js";
-import { pairManifestSections, submoduleNameFromKey } from "./drift.js";
+import { isVendoredPath, pairManifestSections, submoduleNameFromKey } from "./drift.js";
 import { ReposLockdown, resolveModuleDir, resolveSuperprojectGitDir } from "./lockdown.js";
 
 /**
@@ -1793,7 +1793,7 @@ export class ReposManager extends Context.Service<ReposManager, ReposManagerShap
 					// submodule — so it is refused outright rather than removed,
 					// mirroring the drift check, which only ever reports
 					// `.repos/`-prefixed orphans.
-					if (!section.startsWith(`${REPOS_DIR}/`) || section === `${REPOS_DIR}/`) {
+					if (!isVendoredPath(section)) {
 						return yield* Effect.fail(
 							new ReposConfigError({
 								path: MANIFEST_PATH,

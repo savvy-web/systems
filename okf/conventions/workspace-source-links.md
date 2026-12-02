@@ -22,11 +22,13 @@ x-okfit-integrity:
     body: 04a7886c3126613a
   verified:
     by: human:spencer
-    at: 2026-11-10T15:52:02Z
-    content: 3fb485b6409bdd31
+    at: 2026-12-02T17:44:26Z
+    content: 008bcc9ea9132047
 verified:
   - by: human:spencer
     at: 2026-11-10T15:52:02Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 ---
 
 # Resolve workspace packages from source; never re-add install-time builds

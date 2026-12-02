@@ -13,13 +13,13 @@ sources:
   - id: plugin-config
     resource: ../../plugin/pluginfinity.config.ts
   - id: startup-hook
-    resource: ../../plugin/hooks/session-start/startup-only.sh
+    resource: ../../plugin/hooks/session-start/orientation.sh
 generated:
   by: okfit/claude-code
-  at: 2026-10-07T16:26:44Z
+  at: 2026-12-02T17:45:43Z
 x-okfit-integrity:
   generated:
-    body: 00ff5d685107b79a
+    body: 160ae375cd23ed6e
 ---
 
 # Committed shell scripts land as 100644, never 100755
@@ -76,4 +76,4 @@ Tracked as savvy-web/systems#289.
 [^lint-staged-config]: ../../lib/configs/lint-staged.config.ts
 [^shell-scripts-handler]: ../../packages/silk-effects/src/lint/handlers/ShellScripts.ts
 [^plugin-config]: ../../plugin/pluginfinity.config.ts
-[^startup-hook]: ../../plugin/hooks/session-start/startup-only.sh
+[^startup-hook]: ../../plugin/hooks/session-start/orientation.sh

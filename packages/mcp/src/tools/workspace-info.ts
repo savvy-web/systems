@@ -97,7 +97,10 @@ export const workspaceInfo = (
 /** Wire parameters for `workspace_info`. */
 export const WorkspaceInfoParams = Schema.Struct({
 	cwd: Schema.optionalKey(
-		Schema.String.annotate({ description: "Workspace root to analyze. Defaults to the server's project dir." }),
+		Schema.String.annotate({
+			description:
+				"Absolute path of the project to analyze: any directory in its workspace, usually the project root. Selects the workspace; pass it when the server was not started in your project (for example GitHub Copilot starts it in the plugin root). Omitted, the server's own project directory is used and a call fails if that is not a workspace.",
+		}),
 	),
 });
 export type WorkspaceInfoParams = typeof WorkspaceInfoParams.Type;

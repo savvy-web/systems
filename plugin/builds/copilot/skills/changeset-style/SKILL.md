@@ -5,6 +5,8 @@ description: "Use when writing, editing or reviewing a .changeset/*.md file: the
 
 # Changeset Style Guide
 
+Pass `cwd`, the absolute path of the project root, to every savvy-mcp tool you call. On this host the server starts in the plugin directory. A call without `cwd` reads the wrong tree.
+
 This is the authoritative style and format specification for `@savvy-web/changesets`. Changeset files are release documentation: they describe what users upgrading the package need to know, organized under category headings.
 
 ## YAML Frontmatter
@@ -64,6 +66,8 @@ Matching is **case-sensitive and exact**. Use `### Sub-heading` under a `## Cate
 ## Structural Rules
 
 These rules are enforced by the kit lint rules in silk-effects (`src/changesets/rules/`), the pre-validation layer behind `savvy changeset check` and `changeset_validate`. Violating them will cause the changeset to fail CI.
+
+Validate a file you wrote with the `savvy-mcp-changeset_validate` tool. A subagent sees an MCP tool only when its `tools` list names it. If the tool is missing from yours, run `pnpm exec savvy changeset validate-file <file>` instead. `savvy changeset check` checks the whole `.changeset/` directory. Use the project's package manager: the prefix is `yarn exec` with yarn, `bunx` with bun and `npx --no --` with npm.
 
 | Rule | Description |
 | :--- | :--- |

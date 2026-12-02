@@ -8,6 +8,10 @@ description: >-
 
 # Vendored reference repos (`.repos/`)
 
+<!-- pluginfinity:only copilot -->
+Pass `cwd`, the absolute path of the project root, to every savvy-mcp tool you call. On this host the server starts in the plugin directory. A call without `cwd` reads the wrong tree.
+<!-- /pluginfinity:only -->
+
 `.repos/` holds git submodules vendored purely so an agent has an authoritative
 source to read — never a fork to modify. This skill is the judgment layer: it
 covers when vendoring is the right move, how narrow to cut the checkout, when a

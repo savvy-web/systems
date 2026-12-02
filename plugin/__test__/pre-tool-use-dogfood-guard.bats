@@ -1103,3 +1103,51 @@ _run_chained() {
 	[ "$(_decision "$output")" != "deny" ]
 	done
 }
+
+# D7: the link can live outside a block-style pnpm-workspace overrides block.
+_push_fixture() {
+	local f="${SILK_TMP}/push-$RANDOM.json"
+	jq -n --arg d "$CLAUDE_PROJECT_DIR" '{session_id: "d7", hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $d, tool_input: {command: "git push"}}' >"$f"
+	echo "$f"
+}
+
+@test "a file: link in a flow-style overrides block, package.json deps, pnpm.overrides or resolutions: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	local shape
+	for shape in flow root-deps pnpm-overrides npm-overrides resolutions workspace-deps; do
+		silk_setup "$SILK_TARGET"
+		init_push_repo >/dev/null
+		local p="$CLAUDE_PROJECT_DIR"
+		case "$shape" in
+			flow) printf 'packages:\n  - "packages/*"\noverrides: {"@effected/glob": "file:../../effected/packages/glob"}\n' >"$p/pnpm-workspace.yaml" ;;
+			root-deps) printf '{"devDependencies": {"@effected/glob": "file:../effected/packages/glob"}}\n' >"$p/package.json" ;;
+			pnpm-overrides) printf '{"pnpm": {"overrides": {"@effected/glob": "link:/opt/effected/glob"}}}\n' >"$p/package.json" ;;
+			npm-overrides) printf '{"overrides": {"a": {"@effected/glob": "file:../x"}}}\n' >"$p/package.json" ;;
+			resolutions) printf '{"resolutions": {"@effected/glob": "portal:../effected/glob"}}\n' >"$p/package.json" ;;
+			workspace-deps)
+				mkdir -p "$p/packages/a"
+				printf '{"dependencies": {"@effected/glob": "file:../../../effected/glob"}}\n' >"$p/packages/a/package.json"
+				;;
+		esac
+		_guard_run "$(_push_fixture)"
+		[ "$status" -eq 0 ]
+		[ "$(_decision "$output")" = "deny" ] || {
+			echo "not denied: $shape" >&2
+			return 1
+		}
+	done
+	done
+}
+
+@test "a workspace package linking a sibling inside the repo: no deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	init_push_repo >/dev/null
+	local p="$CLAUDE_PROJECT_DIR"
+	mkdir -p "$p/packages/a" "$p/packages/b"
+	printf '{"dependencies": {"b": "file:../b", "c": "workspace:*"}}\n' >"$p/packages/a/package.json"
+	_guard_run "$(_push_fixture)"
+	[ "$status" -eq 0 ]
+	[ "$(_decision "$output")" != "deny" ]
+	done
+}

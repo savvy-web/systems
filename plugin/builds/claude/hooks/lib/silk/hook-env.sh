@@ -133,8 +133,8 @@ silk_mcp_split() {
 # 1 otherwise.
 #
 # The plugin is enabled per user, so its SessionStart hooks run in every
-# project. The two that describe a Silk workspace (orientation.sh,
-# startup-only.sh) call this first and stay silent elsewhere, the way
+# project. The one that describes a Silk workspace (orientation.sh) calls
+# this first and stays silent elsewhere, the way
 # repos-orientation.sh stays silent without a .repos/config.json.
 #
 # A Silk workspace is a project with @savvy-web/silk installed at its root, or
@@ -168,24 +168,76 @@ silk_is_workspace() {
 # Code keys its handler dedupe on the `if` too). A hook that answers with
 # advice calls this before its work, so the advice is given once.
 #
-# Keyed on the envelope's tool_use_id, under the session directory the other
-# once-only markers use. The claim is an exclusive create, so two runs started
+# Keyed on the envelope's tool_use_id, under silk_marker_dir, the session
+# directory the other once-only markers use. The claim is an exclusive create, so two runs started
 # together cannot both win. With no tool_use_id, or a directory it cannot
 # write, it answers 0: running twice is better than not running.
 silk_claim_call() {
-	local name="${1:-hook}" id session dir
+	local name="${1:-hook}" id dir
 	id=$(hook_input tool_use_id)
 	[ -n "$id" ] || return 0
-	session=$(hook_input session_id)
-	# Both are untrusted envelope input and become path segments.
+	# Untrusted envelope input that becomes a path segment.
 	case "$id" in *[!A-Za-z0-9_-]*) return 0 ;; esac
-	case "$session" in "" | *[!A-Za-z0-9_-]*) session="_no-session" ;; esac
-	dir="${HOME}/.claude/session-env/${session}"
+	dir=$(silk_marker_dir "$(hook_input session_id)")
 	mkdir -p "$dir" 2>/dev/null || return 0
+	# A claim is only needed while the duplicate runs of one call overlap, so
+	# claims older than an hour are removed as this one is made.
+	find "$dir" -maxdepth 1 -type f -name "${name}.*" -mmin +60 -exec rm -f {} + 2>/dev/null || true
 	if (set -C; : >"${dir}/${name}.${id}") 2>/dev/null; then
 		return 0
 	fi
 	# Lost the race, or the file could not be made at all.
 	[ -e "${dir}/${name}.${id}" ] && return 1
 	return 0
+}
+
+# silk_tool_is <tool_name> <claude-name...> — 0 when <tool_name> is one of the
+# names, in Claude Code's spelling or the running host's (hook_tool_name:
+# `bash`, `edit`, `create` on Copilot). Every guard compares through this, so
+# a host that sends its own spelling cannot make a fail-closed guard exit
+# silently.
+silk_tool_is() {
+	local tool="$1" n host
+	shift
+	[ -n "$tool" ] || return 1
+	for n in "$@"; do
+		[ "$tool" = "$n" ] && return 0
+		if host=$(hook_tool_name "$n" 2>/dev/null); then
+			[ -n "$host" ] && [ "$tool" = "$host" ] && return 0
+		fi
+	done
+	return 1
+}
+
+# silk_normalize_path <abs-path> — fold ".", ".." and empty segments; sets
+# _NORM. String-based, so an empty path is safe under `set -u`. A path guard
+# normalizes before it compares, so `<repo>/packages/../.repos/x` is
+# `<repo>/.repos/x`.
+silk_normalize_path() {
+	local rest="$1" seg out=""
+	while [ -n "$rest" ]; do
+		seg="${rest%%/*}"
+		if [ "$seg" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
+		case "$seg" in
+			"" | .) ;;
+			..) out="${out%/*}" ;;
+			*) out="$out/$seg" ;;
+		esac
+	done
+	_NORM="${out:-/}"
+}
+
+# silk_marker_dir <session-id> — echo this session's marker directory, under
+# the plugin's own data directory (CLAUDE_PLUGIN_DATA on Claude Code,
+# COPILOT_PLUGIN_DATA on Copilot, else the pluginfinity state directory
+# $XDG_STATE_HOME/pluginfinity/silk), never under ~/.claude/. The id is
+# untrusted envelope input that becomes a path segment: one holding anything
+# but letters, digits, `-` and `_` is replaced by `_no-session`. Creates
+# nothing; the caller makes the directory.
+silk_marker_dir() {
+	local session="${1:-}" base
+	case "$session" in "" | *[!A-Za-z0-9_-]*) session="_no-session" ;; esac
+	base="${CLAUDE_PLUGIN_DATA:-${COPILOT_PLUGIN_DATA:-}}"
+	[ -n "$base" ] || base="${XDG_STATE_HOME:-${HOME}/.local/state}/pluginfinity/silk"
+	printf '%s\n' "${base}/sessions/${session}"
 }

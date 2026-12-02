@@ -129,3 +129,29 @@ rewrite_project_dir() {
 	[ "$output" = "{}" ]
 	done
 }
+
+# D8: a path that reaches .repos/ through `.` or `..` is the same path.
+@test "Edit into .repos through ./ or ../ segments: deny" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_repo_project >/dev/null
+	local project="$CLAUDE_PROJECT_DIR" p envelope
+	for p in "${project}/./.repos/effect/README.md" "${project}/packages/../.repos/effect/README.md" \
+		"${project}//.repos/effect/README.md" "packages/../.repos/effect/README.md"; do
+		envelope="${SILK_TMP}/dotted.json"
+		jq -n --arg p "$p" --arg d "$project" \
+			'{session_id: "t", hook_event_name: "PreToolUse", tool_name: "Edit", cwd: $d, tool_input: {file_path: $p, old_string: "a", new_string: "b"}}' >"$envelope"
+		silk_run "$HOOK" "$envelope"
+		[ "$status" -eq 0 ]
+		[ "$(_decision "$output")" = "deny" ] || {
+			echo "not denied: $p" >&2
+			return 1
+		}
+	done
+	# The manifest stays editable by a dotted spelling too.
+	jq -n --arg p "${project}/packages/../.repos/config.json" --arg d "$project" \
+		'{session_id: "t", hook_event_name: "PreToolUse", tool_name: "Edit", cwd: $d, tool_input: {file_path: $p}}' >"$envelope"
+	silk_run "$HOOK" "$envelope"
+	[ "$(_decision "$output")" != "deny" ]
+	done
+}

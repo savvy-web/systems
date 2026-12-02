@@ -67,13 +67,9 @@ fi
 
 # Once per session, keyed on the envelope session_id. With no session_id a
 # fixed key keeps the once-only rule.
-SESSION_ID=$(hook_input session_id)
-# session_id is untrusted envelope input. A value holding a path separator or
-# `..` could leave ~/.claude/session-env/, so it falls back to the fixed key.
-case "$SESSION_ID" in
-	*/* | *..*) SESSION_ID="" ;;
-esac
-marker_dir="${HOME}/.claude/session-env/${SESSION_ID:-_no-session}"
+# silk_marker_dir sanitizes the untrusted id and roots the directory in the
+# plugin data directory.
+marker_dir=$(silk_marker_dir "$(hook_input session_id)")
 marker="${marker_dir}/biome-prefer-mcp.nudged"
 if [ -f "$marker" ]; then
 	hook_noop

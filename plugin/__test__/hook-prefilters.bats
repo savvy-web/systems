@@ -100,6 +100,7 @@ copilot_processes() {
 
 @test "the prefiltered entries carry exactly these rules" {
 	[ "$(rules_for PostToolUse hooks/post-tool-use/commit-bash.sh | tr '\n' ' ')" = "Bash(*commit*) Bash(*gh pr *) " ]
+	[ "$(rules_for PreToolUse hooks/pre-tool-use/commit-bash.sh | tr '\n' ' ')" = "Bash(*commit*) Bash(*gh pr *) " ]
 	[ "$(rules_for PreToolUse hooks/pre-tool-use/biome-prefer-mcp.sh | tr '\n' ' ')" = "Bash(*bun*) Bash(*npm*) Bash(*turbo*) Bash(*yarn*) " ]
 	[ "$(rules_for PreToolUse hooks/pre-tool-use/commit-fs.sh | tr '\n' ' ')" = "Edit(//**/.claude/cache/**) Read(//**/.claude/cache/**) Write(//**/.claude/cache/**) " ]
 	[ "$(rules_for PostToolUse hooks/post-tool-use/changeset-validate-changeset.sh | tr '\n' ' ')" = "Edit(//**/*.changeset/*.md) Write(//**/*.changeset/*.md) " ]
@@ -131,19 +132,19 @@ copilot_processes() {
 	[ "$(jq '[.hooks.PreToolUse[].hooks[] | select(.onFailure == "block") | select(has("if") | not)] | length' "$CLAUDE_HOOKS")" -eq 8 ]
 }
 
-@test "the commit-message hook sees every Bash call" {
-	[ "$(rules_for PreToolUse hooks/pre-tool-use/commit-bash.sh)" = "-" ]
-}
-
-@test "post-commit rules are a superset of is-commit-related.sh" {
-	local accepted=0 cmd rule hit
+# The commit hooks no longer approve anything, so they no longer need every
+# Bash call. Each one's filter is is-commit-related.sh: the post hook takes a
+# commit or PR (no flag) or a gh pr segment (--pr), the pre hook --message.
+@test "commit-hook rules are a superset of is-commit-related.sh, pre and post" {
+	local accepted=0 cmd rule hit lib="$PLUGIN_DIR/builds/claude/hooks/lib/silk/is-commit-related.sh"
 	while IFS= read -r cmd; do
-		bash "$PLUGIN_DIR/builds/claude/hooks/lib/silk/is-commit-related.sh" "$cmd" || continue
+		bash "$lib" "$cmd" >/dev/null || bash "$lib" "$cmd" --pr >/dev/null || bash "$lib" "$cmd" --message || continue
 		accepted=$((accepted + 1))
 		hit=0
 		while IFS= read -r rule; do
 			bash_rule_matches "$rule" "$cmd" && hit=1
 		done < <(rules_for PostToolUse hooks/post-tool-use/commit-bash.sh)
+		[ "$(rules_for PostToolUse hooks/post-tool-use/commit-bash.sh)" = "$(rules_for PreToolUse hooks/pre-tool-use/commit-bash.sh)" ]
 		[ "$hit" -eq 1 ] || {
 			echo "accepted by the script, matched by no rule: $cmd" >&2
 			return 1
@@ -163,12 +164,15 @@ bash /opt/silk/skills/commit-create/scripts/commit.sh /tmp/msg.txt
 bash "/Users/a b/silk/skills/commit-create/scripts/commit.sh" msg.txt -- --amend
 bash '/opt/silk/skills/commit-create/scripts/commit.sh' msg.txt
 env GIT_AUTHOR_DATE=2026-01-01T00:00:00Z bash skills/commit-create/scripts/commit.sh msg.txt
+cd x && gh pr create --body "hi"
+GH_TOKEN=abc gh pr create --fill
+git add -A && git commit -m "feat: x"
 ls -la
 git status
 gh pr view 12
 CMDS
-	# The list really exercised the filter: 14 accepted, 3 refused.
-	[ "$accepted" -eq 14 ]
+	# The list really exercised the filter: 17 accepted, 3 refused.
+	[ "$accepted" -eq 17 ]
 }
 
 @test "biome-reminder rules cover every package-manager spelling the script reads" {
@@ -215,26 +219,32 @@ CMDS
 
 @test "Copilot gets every tool-event hook once, with no if" {
 	[ "$(jq '[.. | objects | select(has("if"))] | length' "$COPILOT_HOOKS")" -eq 0 ]
-	[ "$(jq '.hooks.PreToolUse | length' "$COPILOT_HOOKS")" -eq 12 ]
+	# Twelve PreToolUse hooks less biome-prefer-mcp, whose context Copilot
+	# ignores (D12).
+	[ "$(jq '.hooks.PreToolUse | length' "$COPILOT_HOOKS")" -eq 11 ]
 	[ "$(jq '.hooks.PostToolUse | length' "$COPILOT_HOOKS")" -eq 2 ]
 	# No (matcher, script) pair twice.
 	[ "$(jq -r '.hooks | (.PreToolUse + .PostToolUse)[] | "\(.matcher) \(.bash)"' "$COPILOT_HOOKS" | sort | uniq -d | wc -l | tr -d ' ')" -eq 0 ]
-	# The same scripts as Claude Code, event by event.
+	# The same scripts as Claude Code, event by event, but biome-prefer-mcp.
 	local e
 	for e in PreToolUse PostToolUse; do
 		[ "$(jq -r --arg e "$e" '.hooks[$e][] | .bash | capture("/hooks/(?<s>[^\"]+)").s' "$COPILOT_HOOKS" | sort -u)" = \
-			"$(claude_entries | awk -F'\t' -v e="$e" '$1 == e { sub("^hooks/", "", $3); print $3 }' | sort -u)" ]
+			"$(claude_entries | awk -F'\t' -v e="$e" '$1 == e { sub("^hooks/", "", $3); print $3 }' | grep -v '^pre-tool-use/biome-prefer-mcp.sh$' | sort -u)" ]
 	done
 }
 
 @test "hook processes per tool call on Claude Code" {
 	local pre post
-	# A plain Bash call: commit-bash.sh and the four guards. It was seven.
+	# A plain Bash call: the four guards. It was seven, then five while
+	# commit-bash.sh auto-allowed and had to see every call.
 	pre=$(claude_processes PreToolUse Bash 'ls -la')
 	post=$(claude_processes PostToolUse Bash 'ls -la')
-	[ "$pre" -eq 5 ] && [ "$post" -eq 0 ]
+	[ "$pre" -eq 4 ] && [ "$post" -eq 0 ]
 	# A package-manager call adds the Biome reminder.
-	[ "$(claude_processes PreToolUse Bash 'pnpm test')" -eq 6 ]
+	[ "$(claude_processes PreToolUse Bash 'pnpm test')" -eq 5 ]
+	# A commit or a PR adds the message check.
+	[ "$(claude_processes PreToolUse Bash 'git commit -m "feat: x"')" -eq 5 ]
+	[ "$(claude_processes PreToolUse Bash 'gh pr create --fill')" -eq 5 ]
 	# A commit adds the post-commit check, through either commit path.
 	[ "$(claude_processes PostToolUse Bash 'git commit -m "feat: x"')" -eq 1 ]
 	[ "$(claude_processes PostToolUse Bash 'bash /opt/silk/skills/commit-create/scripts/commit.sh /tmp/m')" -eq 1 ]
@@ -253,8 +263,9 @@ CMDS
 	[ "$(claude_processes PostToolUse mcp__github__push_files '')" -eq 0 ]
 }
 
-@test "hook processes per tool call on Copilot are unchanged" {
-	[ "$(copilot_processes PreToolUse Bash)" -eq 6 ]
+@test "hook processes per tool call on Copilot" {
+	# Six less biome-prefer-mcp (D12).
+	[ "$(copilot_processes PreToolUse Bash)" -eq 5 ]
 	[ "$(copilot_processes PostToolUse Bash)" -eq 1 ]
 	[ "$(copilot_processes PreToolUse Edit)" -eq 3 ]
 	[ "$(copilot_processes PostToolUse Edit)" -eq 1 ]

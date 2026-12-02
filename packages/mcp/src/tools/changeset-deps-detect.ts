@@ -111,7 +111,12 @@ export const ChangesetDepsDetectParams = Schema.Struct({
 	exclude: Schema.optionalKey(
 		Schema.Array(Schema.String).annotate({ description: "Drop these packages from the output entirely." }),
 	),
-	cwd: Schema.optionalKey(Schema.String.annotate({ description: "Directory to resolve the workspace root from." })),
+	cwd: Schema.optionalKey(
+		Schema.String.annotate({
+			description:
+				"Absolute path of the project to act on: any directory in its workspace, usually the project root. Selects the workspace; pass it when the server was not started in your project (for example GitHub Copilot starts it in the plugin root). Omitted, the server's own project directory is used and a call fails if that is not a workspace.",
+		}),
+	),
 });
 export type ChangesetDepsDetectParams = typeof ChangesetDepsDetectParams.Type;
 

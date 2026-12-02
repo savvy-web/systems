@@ -601,7 +601,7 @@ describe("DepsRegenDefault — ChangesetConfig freshness (regression: #229 long-
 	);
 });
 
-describe("DepsRegenDefault — a stable-named changeset at the merge base is protected, not overwritten", () => {
+describe("DepsRegenDefault — a stable-named changeset at the merge base is merged into, not duplicated (#932)", () => {
 	const dirs: string[] = [];
 
 	afterEach(() => {
@@ -616,8 +616,10 @@ describe("DepsRegenDefault — a stable-named changeset at the merge base is pro
 	 * stable-named pure-deps changeset for `@fix/lib` is COMMITTED at the
 	 * merge base with a marker row. Branch B (this worktree) then moves the
 	 * same package's deps. B's diff runs merge-base→worktree, so A's row is
-	 * never in B's resolved set — overwriting A's file would drop it from the
-	 * published CHANGELOG (the reviewer-reproduced regression on #681).
+	 * never in B's resolved set — overwriting A's file with B's rows would drop
+	 * it from the published CHANGELOG (the reviewer-reproduced regression on
+	 * #681), and writing B's rows to a -2 sibling took their From at the merge
+	 * base (#932). The run composes instead: A's From, B's To, one file.
 	 */
 	function makeMergeBaseFixture(): { dir: string; stablePath: string; marker: string } {
 		const dir = mkdtempSync(join(tmpdir(), "depsregen-mergebase-"));
@@ -680,11 +682,11 @@ describe("DepsRegenDefault — a stable-named changeset at the merge base is pro
 		return { dir, stablePath, marker };
 	}
 
-	it.effect("writes branch B's rows to the -2 sibling and leaves the merge-base file byte-identical", () =>
+	it.effect("composes branch B's rows into the merge-base file: A's From, B's To, no -2 sibling", () =>
 		Effect.gen(function* () {
-			const { dir, stablePath, marker } = makeMergeBaseFixture();
+			const { dir, stablePath } = makeMergeBaseFixture();
 			dirs.push(dir);
-			const original = readFileSync(stablePath, "utf8");
+			const sibling = join(dir, ".changeset", "fix-lib-deps-2.md");
 
 			const { plan, result } = yield* Effect.gen(function* () {
 				const svc = yield* DepsRegen;
@@ -693,22 +695,92 @@ describe("DepsRegenDefault — a stable-named changeset at the merge base is pro
 				return { plan, result };
 			}).pipe(Effect.provide(liveFor(dir)));
 
-			const sibling = join(dir, ".changeset", "fix-lib-deps-2.md");
-			expect(plan.toWrite.map((w) => w.file)).toEqual([sibling]);
+			expect(plan.toWrite.map((w) => w.file)).toEqual([stablePath]);
+			// The branch's own diff is still the merge-base one (deps detect reads it).
+			expect(plan.toWrite[0]?.diff.rows).toEqual([
+				{ dependency: "left-pad", type: "dependency", action: "updated", from: "^1.1.0", to: "^1.2.0" },
+			]);
+			expect(plan.toWrite[0]?.merge).toEqual({
+				rows: [{ dependency: "left-pad", type: "dependency", action: "updated", from: "1.0.0", to: "^1.2.0" }],
+				bump: "patch",
+			});
 			expect(plan.toDelete).toEqual([]);
-			expect(result.written).toEqual([sibling]);
-			expect(readFileSync(stablePath, "utf8")).toBe(original);
-			expect(readFileSync(stablePath, "utf8")).toContain(marker);
-			expect(readFileSync(sibling, "utf8")).toContain("| left-pad | dependency | updated | ^1.1.0 | ^1.2.0 |");
+			expect(result.written).toEqual([stablePath]);
+			expect(existsSync(sibling)).toBe(false);
+			const written = readFileSync(stablePath, "utf8");
+			expect(written).toContain("| left-pad | dependency | updated | 1.0.0 | ^1.2.0 |");
+			expect(written).not.toContain("^1.1.0");
 
-			// Idempotent on re-run: the sibling is branch-authored and ours, so it is
-			// overwritten in place; the merge-base file is still untouched.
+			// Idempotent on re-run: the composition reads the file AS COMMITTED at
+			// the merge base, not the composed working copy, so it lands the same.
 			const second = yield* Effect.gen(function* () {
 				const svc = yield* DepsRegen;
-				return yield* svc.plan({ cwd: dir });
+				const plan = yield* svc.plan({ cwd: dir });
+				yield* svc.execute(plan);
+				return plan;
 			}).pipe(Effect.provide(liveFor(dir)));
-			expect(second.toWrite.map((w) => w.file)).toEqual([sibling]);
+			expect(second.toWrite.map((w) => w.file)).toEqual([stablePath]);
 			expect(second.toDelete).toEqual([]);
+			expect(readFileSync(stablePath, "utf8")).toBe(written);
+		}),
+	);
+
+	it.effect("deletes a branch-authored -2 sibling from an earlier run, leaving one file", () =>
+		Effect.gen(function* () {
+			const { dir, stablePath } = makeMergeBaseFixture();
+			dirs.push(dir);
+			// What the pre-#932 rule wrote on this branch: B's rows, From at the merge base.
+			const sibling = join(dir, ".changeset", "fix-lib-deps-2.md");
+			writeFileSync(
+				sibling,
+				[
+					"---",
+					'"@fix/lib": patch',
+					"---",
+					"",
+					"## Dependencies",
+					"",
+					"| Dependency | Type | Action | From | To |",
+					"| --- | --- | --- | --- | --- |",
+					"| left-pad | dependency | updated | ^1.1.0 | ^1.2.0 |",
+					"",
+				].join("\n"),
+			);
+
+			const { plan, result } = yield* Effect.gen(function* () {
+				const svc = yield* DepsRegen;
+				const plan = yield* svc.plan({ cwd: dir });
+				const result = yield* svc.execute(plan);
+				return { plan, result };
+			}).pipe(Effect.provide(liveFor(dir)));
+
+			expect(plan.toWrite.map((w) => w.file)).toEqual([stablePath]);
+			expect(plan.toDelete).toEqual([{ file: sibling, package: "@fix/lib" }]);
+			expect(result.deleted).toEqual([sibling]);
+			expect(existsSync(sibling)).toBe(false);
+			expect(readFileSync(stablePath, "utf8")).toContain("| left-pad | dependency | updated | 1.0.0 | ^1.2.0 |");
+		}),
+	);
+
+	it.effect("a merge-base file turned prose on the branch is left alone; the rows go to -2", () =>
+		Effect.gen(function* () {
+			const { dir, stablePath } = makeMergeBaseFixture();
+			dirs.push(dir);
+			const prose = ["---", '"@fix/lib": patch', "---", "", "## Bug Fixes", "", "- Hand-written note.", ""].join("\n");
+			writeFileSync(stablePath, prose);
+
+			const plan = yield* Effect.gen(function* () {
+				const svc = yield* DepsRegen;
+				const plan = yield* svc.plan({ cwd: dir });
+				yield* svc.execute(plan);
+				return plan;
+			}).pipe(Effect.provide(liveFor(dir)));
+
+			const sibling = join(dir, ".changeset", "fix-lib-deps-2.md");
+			expect(plan.toWrite.map((w) => w.file)).toEqual([sibling]);
+			expect(plan.toWrite[0]?.merge).toBeUndefined();
+			expect(plan.toDelete).toEqual([]);
+			expect(readFileSync(stablePath, "utf8")).toBe(prose);
 		}),
 	);
 });

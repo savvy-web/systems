@@ -28,8 +28,8 @@ x-okfit-integrity:
     body: d0eccd05c2c89fb7
   verified:
     by: human:spencer
-    at: 2026-11-25T19:23:10Z
-    content: 1dc2c3701b4911fc
+    at: 2026-12-02T17:44:26Z
+    content: 864ab9c81e1d5fff
 verified:
   - by: human:spencer
     at: 2026-11-10T15:52:01Z
@@ -37,6 +37,8 @@ verified:
     at: 2026-11-10T17:22:29Z
   - by: human:spencer
     at: 2026-11-25T19:23:10Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 ---
 
 # Build every package with the kit's effected package build, linked to source

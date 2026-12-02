@@ -148,7 +148,7 @@ export const SERVER_INSTRUCTIONS = [
 	"changeset_inspect, changeset_validate, changeset_preview: the branch diff by owning package, typed CSH001-CSH005 diagnostics, and the CHANGELOG the pending changesets would produce.",
 	"changeset_deps_detect (reads) and changeset_deps_regen (deletes and recreates) dependency changesets.",
 	"repos_inspect (reads) and repos_manage (mutates) the vendored reference repos under .repos/; repos_manage restore discards uncommitted worktree edits.",
-	"Every successful result is a typed object in structuredContent (content[0].text carries the same object as JSON). A failure is an isError result whose content[0].text carries the message and remediation, with no structuredContent. Every tool takes an optional cwd; omit it to use the server's project directory.",
+	"Every successful result is a typed object in structuredContent (content[0].text carries the same object as JSON). A failure is an isError result whose content[0].text carries the message and remediation, with no structuredContent. Every tool takes an optional cwd: an absolute path to a directory in the project's workspace, which selects the workspace the call runs against. Pass it whenever the server may not have been started in your project (GitHub Copilot starts it in the plugin root); omitted, the server's own project directory is used, and every tool except biome_check then fails when that directory is not a workspace.",
 ].join("\n");
 
 /**
@@ -163,9 +163,9 @@ export const SERVER_INSTRUCTIONS = [
  * ONCE (it holds the process-lifetime `ConfigInspector`, #229), and every
  * request gets what the runtime layer outputs and nothing else.
  */
-const SilkToolsLayer = (cwd: string) =>
+const SilkToolsLayer = (cwd: string, makeRuntime?: ServerOptions["makeRuntime"]) =>
 	McpToolkit.layer(SilkToolkit, { strict: "annotated" }).pipe(
-		Layer.provide(ToolsLayer(cwd)),
+		Layer.provide(ToolsLayer(cwd, makeRuntime)),
 		Layer.provide(McpToolkit.provideLifetime(makeSilkRuntimeLayer(cwd))),
 	);
 
@@ -181,6 +181,12 @@ export interface ServerOptions {
 	 * `" via <name> <version>"`. Absent for a direct install.
 	 */
 	readonly distribution?: Distribution | undefined;
+	/**
+	 * Builds the runtime for one workspace root when a call's `cwd` resolves to a
+	 * root other than the server's own. Defaults to `makeSilkRuntimeLayer`; a test
+	 * passes a counting wrapper.
+	 */
+	readonly makeRuntime?: typeof makeSilkRuntimeLayer | undefined;
 }
 
 /**
@@ -201,5 +207,5 @@ export const ServerLayer = (cwd: string, options: ServerOptions = {}): Layer.Lay
 		version: `${CURRENT_MCP_VERSION}${distributionSuffix(Option.fromNullishOr(options.distribution))}`,
 		description: "Structured Silk Suite workspace tools: workspace, turbo, biome, changesets and vendored repos.",
 		instructions: SERVER_INSTRUCTIONS,
-		registrations: SilkToolsLayer(cwd),
+		registrations: SilkToolsLayer(cwd, options.makeRuntime),
 	});

@@ -41,13 +41,15 @@ verified:
     at: 2026-11-10T15:59:02Z
   - by: human:spencer
     at: 2026-11-12T03:50:40Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 x-okfit-integrity:
   generated:
     body: 35ae3d6e16901d1b
   verified:
     by: human:spencer
-    at: 2026-11-12T03:50:40Z
-    content: 9e187826ef51a1cd
+    at: 2026-12-02T17:44:26Z
+    content: b711f0da58418990
 ---
 
 # Kit Effect peers supplied via the effected catalog

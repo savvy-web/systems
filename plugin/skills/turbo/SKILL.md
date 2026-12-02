@@ -8,6 +8,10 @@ description: >-
 
 # Turborepo in the Silk monorepo
 
+<!-- pluginfinity:only copilot -->
+Pass `cwd`, the absolute path of the project root, to every savvy-mcp tool you call. On this host the server starts in the plugin directory. A call without `cwd` reads the wrong tree.
+<!-- /pluginfinity:only -->
+
 Diagnose with data, not guesswork. Turborepo's behavior is fully determined by the
 task hash and the task graph; both are inspectable. Before you theorize about why a
 cache missed or why a task ran, pull the actual hash contributors and the actual graph.
@@ -44,7 +48,7 @@ the tool does not surface.
   `"cache": false`).
 - Does it write nondeterministic output or have side effects (publish, deploy)? →
   `"cache": false`.
-- See `references/configuration.md` for the full field reference.
+- [The turbo.json field reference](references/configuration.md) has every field.
 
 ### My cache isn't working
 
@@ -57,7 +61,7 @@ the tool does not surface.
 4. A different GLOBAL hash → something in `globalDependencies`/`globalEnv` changed (a
    root `.env`, a root config). Narrow `globalDependencies`.
 5. Different EXTERNAL-dep hash → the lockfile changed for a dependency that task uses.
-6. See `references/caching.md` for how the hash is computed end to end.
+6. [The caching page](references/caching.md) follows the hash end to end.
 
 ### Run only changed packages
 
@@ -77,7 +81,7 @@ the tool does not surface.
 4. Use a "transit task" (an empty task that only fans out `dependsOn`) to express
    ordering without forcing serialization — see anti-patterns below.
 
-## Anti-patterns (rationale; deep dives in references/)
+## Anti-patterns
 
 - **`build` where you meant `^build`** — bare `build` in `dependsOn` means "this
   package's own build," not upstream packages'. A consumer that lists `build` instead
@@ -120,13 +124,17 @@ the tool does not surface.
   `dist/prod`; turbo's `build` dependsOn `types:check`, which dependsOn `^types:check`.
   Only a check that runs a built artifact needs a `pnpm build` first.
 
-## Deep dives
+## Reference pages
 
-- `references/caching.md` (bundled — read on demand): how the hash is computed, inputs/
-  outputs, env contributions, local vs remote cache, common miss causes.
-- `references/configuration.md` (bundled): the full `turbo.json` field reference —
-  `tasks`, `dependsOn`, `outputs`, `inputs`, `cache`, `persistent`, `globalDependencies`,
-  `globalEnv`.
-- Turborepo standards (bundled): `references/best-practices.md`,
-  `references/boundaries.md`, `references/ci.md`, `references/environment.md`,
-  `references/filtering.md`, `references/watch.md`.
+Read a page only for the condition in its row.
+
+| Page | Read it when |
+| --- | --- |
+| [Caching](references/caching.md) | A cache miss survives the checklist above, or you need how the hash is computed, local vs remote cache |
+| [turbo.json configuration](references/configuration.md) | You write or review a `turbo.json` field: `tasks`, `dependsOn`, `outputs`, `inputs`, `cache`, `persistent`, `globalDependencies`, `globalEnv` |
+| [Task-graph best practices](references/best-practices.md) | You design a task graph: `^build` vs `build`, transit tasks, where a step belongs |
+| [Boundaries](references/boundaries.md) | You set up or debug `turbo boundaries`: package tags and who may depend on whom |
+| [CI](references/ci.md) | You write or debug the CI job that runs turbo |
+| [Environment hashing](references/environment.md) | An environment variable changes a task's output, or `env`, `passThroughEnv` or `globalEnv` is in question |
+| [Filtering](references/filtering.md) | You choose or stack `--filter` and `--affected` selectors |
+| [Watch and persistent tasks](references/watch.md) | You run `turbo watch` or configure a dev server or watcher task |

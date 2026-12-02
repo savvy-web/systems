@@ -124,7 +124,12 @@ export const ChangesetDepsRegenParams = Schema.Struct({
 	dryRun: Schema.optionalKey(
 		Schema.Boolean.annotate({ description: "Compute the plan without writing or deleting any file." }),
 	),
-	cwd: Schema.optionalKey(Schema.String.annotate({ description: "Directory to resolve the workspace root from." })),
+	cwd: Schema.optionalKey(
+		Schema.String.annotate({
+			description:
+				"Absolute path of the project to act on: any directory in its workspace, usually the project root. Selects the workspace; pass it when the server was not started in your project (for example GitHub Copilot starts it in the plugin root). Omitted, the server's own project directory is used and a call fails if that is not a workspace.",
+		}),
+	),
 });
 export type ChangesetDepsRegenParams = typeof ChangesetDepsRegenParams.Type;
 

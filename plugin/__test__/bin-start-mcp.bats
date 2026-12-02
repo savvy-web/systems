@@ -19,6 +19,9 @@
 
 load common
 
+# The pinned fallback version, as scripts/stamp-mcp-version.mjs stamped it (D5).
+MCP_VERSION=$(sed -n 's/^SAVVY_MCP_VERSION="\(.*\)"$/\1/p' "$PLUGIN_DIR/bin/start-mcp.sh")
+
 silk_file_setup() {
 	use_stub_bin
 	PROJ="${SILK_TMP}/project"
@@ -121,7 +124,7 @@ FAKE_BIN CLAUDE_PROJECT_DIR=${PROJ}" ]
 	_stub_npx
 	_launch
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"STUB_NPX argv=[--yes @savvy-web/mcp]"* ]]
+	[[ "$output" == *"STUB_NPX argv=[--yes @savvy-web/mcp@${MCP_VERSION}]"* ]]
 	[[ "$output" != *"FAKE_BIN"* ]]
 }
 
@@ -144,7 +147,7 @@ FAKE_BIN CLAUDE_PROJECT_DIR=${PROJ}" ]
 	_stub_pm_dispatchers
 	_launch --a --b
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"STUB_NPX argv=[--yes @savvy-web/mcp --a --b]"* ]]
+	[[ "$output" == *"STUB_NPX argv=[--yes @savvy-web/mcp@${MCP_VERSION} --a --b]"* ]]
 	[[ "$output" == *"STUB_NPX SAVVY_MCP_PROJECT_DIR=${PROJ}"* ]]
 	[[ "$output" != *"PM_DISPATCH"* ]]
 }
@@ -156,8 +159,8 @@ FAKE_BIN CLAUDE_PROJECT_DIR=${PROJ}" ]
 	[ "$status" -eq 0 ]
 	[[ "$stderr" == *"silk: savvy-mcp is not installed in ${PROJ}."* ]]
 	[[ "$stderr" == *"  npm install --save-dev @savvy-web/silk"* ]]
-	[[ "$stderr" == *'Falling back to "npx --yes @savvy-web/mcp"'* ]]
-	[ "$output" = "STUB_NPX argv=[--yes @savvy-web/mcp]
+	[[ "$stderr" == *"Falling back to \"npx --yes @savvy-web/mcp@${MCP_VERSION}\""* ]]
+	[ "$output" = "STUB_NPX argv=[--yes @savvy-web/mcp@${MCP_VERSION}]
 STUB_NPX SAVVY_MCP_PROJECT_DIR=${PROJ}" ]
 }
 
@@ -199,9 +202,9 @@ STUB
 	printf '{"devEngines":{"packageManager":{"name":"pnpm","version":"12.10.0"}}}\n' >"${PROJ}/package.json"
 	_launch --a
 	[ "$status" -eq 0 ]
-	[ "$output" = "STUB_PNPM argv=[dlx @savvy-web/mcp --a]" ]
+	[ "$output" = "STUB_PNPM argv=[dlx @savvy-web/mcp@${MCP_VERSION} --a]" ]
 	[[ "$stderr" == *"  pnpm add -D @savvy-web/silk"* ]]
-	[[ "$stderr" == *'Falling back to "pnpm dlx @savvy-web/mcp"'* ]]
+	[[ "$stderr" == *"Falling back to \"pnpm dlx @savvy-web/mcp@${MCP_VERSION}\""* ]]
 }
 
 # --- Copilot ----------------------------------------------------------------
@@ -212,7 +215,7 @@ STUB
 	_stub_npx
 	_launch --a
 	[ "$status" -eq 0 ]
-	[ "$output" = "STUB_NPX argv=[--yes @savvy-web/mcp --a]
+	[ "$output" = "STUB_NPX argv=[--yes @savvy-web/mcp@${MCP_VERSION} --a]
 STUB_NPX SAVVY_MCP_PROJECT_DIR=<unset>" ]
 	[[ "$stderr" == *"no project directory is known"* ]]
 }
@@ -260,4 +263,33 @@ STUB
 	[ "$status" -eq 0 ]
 	[ "$output" = "LOCAL_BIOME lsp-proxy" ]
 	done
+}
+
+@test "the fallback pins @savvy-web/mcp to the version in packages/mcp/package.json" {
+	[ -n "$MCP_VERSION" ]
+	[ "$MCP_VERSION" != "0.0.0" ]
+	[ "$MCP_VERSION" = "$(jq -r .version "$PLUGIN_DIR/../packages/mcp/package.json")" ]
+	# Both builds carry the same stamp.
+	grep -qx "SAVVY_MCP_VERSION=\"${MCP_VERSION}\"" "$PLUGIN_DIR/builds/claude/bin/start-mcp.sh"
+	grep -qx "SAVVY_MCP_VERSION=\"${MCP_VERSION}\"" "$PLUGIN_DIR/builds/copilot/bin/start-mcp.sh"
+}
+
+# On Copilot the server cannot find the project, so every skill and agent whose
+# text calls a savvy-mcp tool tells the model to pass cwd (D5). Claude Code
+# finds the project through CLAUDE_PROJECT_DIR and gets no such line.
+@test "every savvy-mcp caller tells Copilot to pass cwd, and only Copilot" {
+	local f name
+	for f in $(grep -rl "mcp__plugin_silk_savvy-mcp__" "$PLUGIN_DIR/skills"/*/SKILL.md "$PLUGIN_DIR/agents"/*.md); do
+		name=$(basename "$f" .md)
+		[ "$name" = SKILL ] && name=$(basename "$(dirname "$f")")
+		if [[ "$f" == */agents/* ]]; then
+			grep -q "Pass \`cwd\`, the absolute path of the project root" "$f"
+		else
+			grep -q "Pass \`cwd\`, the absolute path of the project root" "$PLUGIN_DIR/builds/copilot/skills/$name/SKILL.md"
+			run grep -q "Pass \`cwd\`, the absolute path" "$PLUGIN_DIR/builds/claude/skills/$name/SKILL.md"
+			[ "$status" -ne 0 ]
+		fi
+	done
+	run grep -rq "Pass \`cwd\`, the absolute path" "$PLUGIN_DIR/builds/claude/agents"
+	[ "$status" -ne 0 ]
 }

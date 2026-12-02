@@ -18,8 +18,8 @@ x-okfit-integrity:
     body: 96dc4e4fbddc5899
   verified:
     by: human:spencer
-    at: 2026-11-28T21:38:35Z
-    content: b67eb825611bd732
+    at: 2026-12-02T17:44:26Z
+    content: 6c9fcdf1bc01765c
 verified:
   - by: human:spencer
     at: 2026-11-10T15:59:52Z
@@ -29,6 +29,8 @@ verified:
     at: 2026-11-12T03:50:40Z
   - by: human:spencer
     at: 2026-11-28T21:38:35Z
+  - by: human:spencer
+    at: 2026-12-02T17:44:26Z
 ---
 
 # Spell dependency ranges through purpose-scoped catalogs

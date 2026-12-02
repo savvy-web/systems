@@ -19,7 +19,10 @@ import { McpToolError, mapEngineError } from "../errors.js";
 
 /** The optional `cwd` every action takes. */
 const cwd = Schema.optionalKey(
-	Schema.String.annotate({ description: "Directory to resolve the workspace root from." }),
+	Schema.String.annotate({
+		description:
+			"Absolute path of the project to act on: any directory in its workspace, usually the project root. Selects the workspace; pass it when the server was not started in your project (for example GitHub Copilot starts it in the plugin root). Omitted, the server's own project directory is used and a call fails if that is not a workspace.",
+	}),
 );
 
 /** `sync` has no fields of its own. */

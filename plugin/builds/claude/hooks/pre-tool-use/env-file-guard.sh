@@ -149,17 +149,8 @@ deny() {
 TOOL=$(hook_input tool_name)
 
 # _tool_is <claude-name...> -- 0 when TOOL is one of the names, in Claude's
-# spelling or this host's (Copilot hook input normally carries Claude's).
-_tool_is() {
-	local n host
-	for n in "$@"; do
-		[ "$TOOL" = "$n" ] && return 0
-		if host=$(hook_tool_name "$n"); then
-			[ "$TOOL" = "$host" ] && return 0
-		fi
-	done
-	return 1
-}
+# spelling or this host's (silk_tool_is in hook-env.sh).
+_tool_is() { silk_tool_is "$TOOL" "$@"; }
 
 # --- File tools ------------------------------------------------------------
 if _tool_is Read Write Edit MultiEdit; then

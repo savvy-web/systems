@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { DependencyTableRow } from "../../src/changesets/schemas/dependency-table.js";
 import {
 	collapseDependencyRows,
+	composeDependencyRows,
 	parseDependencyTable,
 	serializeDependencyTable,
 	serializeDependencyTableToMarkdown,
@@ -352,5 +353,70 @@ describe("dependency table cells survive the canonical escaping", () => {
 		const table = serializeDependencyTable(ESCAPE_BAIT);
 		const md = emitKitMarkdown(new Root({ children: [table] }));
 		expect(md.trim()).toBe(serializeDependencyTableToMarkdown(ESCAPE_BAIT));
+	});
+});
+
+describe("composeDependencyRows", () => {
+	const D = "\u2014";
+	const row = (
+		dependency: string,
+		action: DependencyTableRow["action"],
+		from: string,
+		to: string,
+		type: DependencyTableRow["type"] = "dependency",
+	): DependencyTableRow => ({ dependency, type, action, from, to });
+
+	it("keeps the pending From and takes the later To for an updated + updated pair", () => {
+		expect(
+			composeDependencyRows([row("a", "updated", "1.0.0", "2.0.0")], [row("a", "updated", "2.0.0", "3.0.0")]),
+		).toEqual([row("a", "updated", "1.0.0", "3.0.0")]);
+	});
+
+	it("drops a row moved and moved back", () => {
+		expect(
+			composeDependencyRows([row("a", "updated", "1.0.0", "2.0.0")], [row("a", "updated", "2.0.0", "1.0.0")]),
+		).toEqual([]);
+	});
+
+	it("added + updated stays added with the later To", () => {
+		expect(composeDependencyRows([row("a", "added", D, "1.0.0")], [row("a", "updated", "1.0.0", "2.0.0")])).toEqual([
+			row("a", "added", D, "2.0.0"),
+		]);
+	});
+
+	it("added + removed drops the row", () => {
+		expect(composeDependencyRows([row("a", "added", D, "1.0.0")], [row("a", "removed", "1.0.0", D)])).toEqual([]);
+	});
+
+	it("removed + added becomes updated from the pending From, or drops when it comes back at the same version", () => {
+		expect(composeDependencyRows([row("a", "removed", "1.0.0", D)], [row("a", "added", D, "2.0.0")])).toEqual([
+			row("a", "updated", "1.0.0", "2.0.0"),
+		]);
+		expect(composeDependencyRows([row("a", "removed", "1.0.0", D)], [row("a", "added", D, "1.0.0")])).toEqual([]);
+	});
+
+	it("updated + removed becomes removed from the pending From", () => {
+		expect(composeDependencyRows([row("a", "updated", "1.0.0", "2.0.0")], [row("a", "removed", "2.0.0", D)])).toEqual([
+			row("a", "removed", "1.0.0", D),
+		]);
+	});
+
+	it("reads a contradictory pair from its endpoints: updated + added is updated from the pending From", () => {
+		expect(composeDependencyRows([row("a", "updated", "1.0.0", "2.0.0")], [row("a", "added", D, "3.0.0")])).toEqual([
+			row("a", "updated", "1.0.0", "3.0.0"),
+		]);
+	});
+
+	it("keeps rows only one side has, keys on dependency + type, and sorts the result", () => {
+		const composed = composeDependencyRows(
+			[row("kept", "updated", "1.0.0", "2.0.0"), row("a", "updated", "1.0.0", "2.0.0", "peerDependency")],
+			[row("new", "added", D, "1.0.0"), row("a", "updated", "2.0.0", "3.0.0")],
+		);
+		expect(composed).toEqual([
+			row("a", "updated", "2.0.0", "3.0.0"),
+			row("kept", "updated", "1.0.0", "2.0.0"),
+			row("a", "updated", "1.0.0", "2.0.0", "peerDependency"),
+			row("new", "added", D, "1.0.0"),
+		]);
 	});
 });

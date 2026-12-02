@@ -398,7 +398,7 @@ export const BiomeCheckParams = Schema.Struct({
 	cwd: Schema.optionalKey(
 		Schema.String.annotate({
 			description:
-				"Directory to run from. May be the server's workspace root, a directory inside it, or a git worktree of the SAME repository — a worktree contains the run to that worktree instead of the main checkout. Anything else is rejected.",
+				"Directory to run from. Needs no workspace, and omitted it is the server's project directory. May be the server's project directory, a directory inside it, or a git worktree of the SAME repository — a worktree contains the run to that worktree instead of the main checkout. Anything else is rejected.",
 		}),
 	),
 });
