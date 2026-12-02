@@ -314,3 +314,30 @@ STUB
 	assert_hook_noop
 	done
 }
+
+# A CLI that hangs must not make the harness kill the hook: the watchdog kills
+# the side-effect (the runner's whole process group) and the block still goes out.
+@test "a hanging savvy side-effect is killed by the watchdog and the block is still emitted" {
+	for SILK_TARGET in $SILK_TARGETS; do
+	silk_setup "$SILK_TARGET"
+	make_silk_project >/dev/null
+	force_npm_runner
+	use_stub_bin
+	write_stub npx <<'STUB'
+#!/usr/bin/env bash
+sleep 30
+STUB
+	export SILK_COMMIT_SESSION_START_TIMEOUT=1
+	local envelope ctx start elapsed
+	envelope="$(envelope_with_cwd "${FIXTURES_DIR}/sessionstart.startup.json")"
+	start=$SECONDS
+	silk_run "$HOOK" "${envelope}"
+	elapsed=$((SECONDS - start))
+	unset SILK_COMMIT_SESSION_START_TIMEOUT
+	[ "$status" -eq 0 ]
+	[ "$elapsed" -lt 8 ]
+	ctx="$(_context)"
+	[[ "$ctx" == *"<silk_capabilities>"* ]]
+	[[ "$ctx" == *"<code_quality_lint_rules>"* ]]
+	done
+}

@@ -99,15 +99,37 @@ if [ "$FRESH" -eq 1 ]; then
 	# Side-effect: run savvy commit hook session-start from the project. On
 	# failure, log the error and continue: a side-effect must never block the
 	# session. Its stdout is discarded; this hook sends its own context.
+	#
+	# It runs behind an internal watchdog (SILK_COMMIT_SESSION_START_TIMEOUT,
+	# default 5s, well under this hook's 10s timeout), so a slow CLI on a fresh
+	# session can never make the harness kill the hook and lose the block below.
+	# `set -m` gives the job its own process group, and `kill -- -<pgid>` takes
+	# the runner's children with it, as in repos-orientation.sh.
+	kill_group() {
+		kill -- "-$1" 2>/dev/null || kill "$1" 2>/dev/null || true
+	}
+	set -m
 	(
 		hook_cd_project || true
 		RUNNER=$(silk_cli_runner)
 		err=$(mktemp -t silk-commit-session-start.XXXXXX)
-		if ! $RUNNER savvy commit hook session-start >/dev/null 2>"$err"; then
+		if ! $RUNNER savvy commit hook session-start </dev/null >/dev/null 2>"$err"; then
 			hook_log "savvy commit hook session-start failed: $(tr '\n' ' ' <"$err")"
 		fi
 		rm -f "$err"
-	) || true
+	) </dev/null >/dev/null 2>&1 &
+	side_effect=$!
+	(
+		sleep "${SILK_COMMIT_SESSION_START_TIMEOUT:-5}"
+		kill_group "$side_effect"
+	) </dev/null >/dev/null 2>&1 &
+	watchdog=$!
+	set +m
+	if ! wait "$side_effect" 2>/dev/null; then
+		hook_log "savvy commit hook session-start did not finish within ${SILK_COMMIT_SESSION_START_TIMEOUT:-5}s"
+	fi
+	kill_group "$watchdog"
+	wait "$watchdog" 2>/dev/null || true
 
 	PM=$(detect_package_manager "$PROJECT_DIR")
 	RUN=$(package_manager_exec "$PM")

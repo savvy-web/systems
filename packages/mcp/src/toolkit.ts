@@ -14,7 +14,7 @@ import { Toolkit } from "effect/ai";
 import type { ChildProcessSpawner } from "effect/process";
 
 import type { RuntimeFor } from "./guard.js";
-import { guarded } from "./guard.js";
+import { guarded, guardedUnrooted } from "./guard.js";
 import type { McpServices } from "./runtime.js";
 import { makeSilkRuntimeLayer } from "./runtime.js";
 import { biomeCheckTool, handleBiomeCheck } from "./tools/biome-check.js";
@@ -116,8 +116,8 @@ export const ToolsLayer = (
 			const runtimes = yield* LayerMap.make((root: string) => Layer.fresh(makeRuntime(root)), {
 				idleTimeToLive: RUNTIME_IDLE_TIME_TO_LIVE,
 			});
-			// The entry outlives this scope: the idle timer starts when it closes.
-			const runtimeFor: RuntimeFor = (root) => Effect.scoped(runtimes.contextEffect(root));
+			// Leased to the caller's scope, which spans the handler run: the idle timer starts when it closes.
+			const runtimeFor: RuntimeFor = (root) => runtimes.contextEffect(root);
 			return {
 				workspace_info: guarded(cwd, runtimeFor, (params: Tool.Parameters<typeof workspaceInfoTool>) =>
 					handleWorkspaceInfo(cwd, params),
@@ -144,7 +144,9 @@ export const ToolsLayer = (
 					handleReposInspect(cwd, params),
 				),
 				repos_manage: guarded(cwd, runtimeFor, handleReposManage(cwd)),
-				biome_check: (params: Tool.Parameters<typeof biomeCheckTool>) => handleBiomeCheck(cwd, params, biomeWriteLane),
+				biome_check: guardedUnrooted(cwd, runtimeFor, (params: Tool.Parameters<typeof biomeCheckTool>, root: string) =>
+					handleBiomeCheck(root, params, biomeWriteLane),
+				),
 			};
 		}),
 	);

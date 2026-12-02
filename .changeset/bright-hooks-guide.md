@@ -22,7 +22,7 @@
 * The Biome language server prefers the project's own Biome.
 * The changeset-manager and turborepo agents can run only the commands their instructions allow.
 * The Copilot build no longer registers hooks whose output Copilot ignores.
-* Session-start context is one block instead of three, and shorter.
+* Session-start context is one block instead of three, and shorter. A slow `savvy` CLI at session start is killed after five seconds instead of costing that block.
 
 ## Documentation
 

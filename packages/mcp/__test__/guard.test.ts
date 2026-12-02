@@ -3,7 +3,8 @@
  * `McpHarness`: a server whose project directory is not a workspace (GitHub
  * Copilot starts it in the plugin root) must tell the caller to pass `cwd`,
  * an explicit `cwd` keeps today's behaviour, and `biome_check`, the one tool
- * that needs no workspace, is exempt.
+ * that needs no workspace, is exempt from the omitted-`cwd` error but follows
+ * an explicit `cwd` into a workspace when the server is outside one.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -190,6 +191,47 @@ describe("explicit cwd selects the workspace", () => {
 				assert.notOk(result.isError, JSON.stringify(result));
 			}
 			assert.deepStrictEqual([...roots].sort(), [first, second].sort());
+		}).pipe(Effect.scoped),
+	);
+
+	it.effect("biome_check with an explicit cwd runs in that workspace when the server started outside any", () =>
+		Effect.gen(function* () {
+			const bare = yield* bareDir;
+			const workspace = yield* fixtureWorkspace();
+			writeFileSync(join(workspace, "clean.ts"), "export const clean = 1;\n");
+			const { roots, serverLayer } = countingServer(bare);
+			const harness = yield* makeHarness(bare, { serverLayer });
+			yield* harness.initialize;
+			const result = asResult(yield* harness.callTool("biome_check", { cwd: workspace, paths: ["clean.ts"] }));
+			const text = textOf(result);
+			assert.notOk(text.includes("escapes the workspace root"), text);
+			assert.deepStrictEqual(roots, [workspace]);
+		}).pipe(Effect.scoped),
+	);
+
+	it.effect("biome_check still refuses a cwd outside the server's workspace when the server is in one", () =>
+		Effect.gen(function* () {
+			const home = yield* fixtureWorkspace();
+			const other = yield* fixtureWorkspace();
+			const { roots, serverLayer } = countingServer(home);
+			const harness = yield* makeHarness(home, { serverLayer });
+			yield* harness.initialize;
+			const result = asResult(yield* harness.callTool("biome_check", { cwd: other }));
+			assert.strictEqual(result.isError, true);
+			assert.ok(textOf(result).includes("cwd escapes the workspace root"), textOf(result));
+			assert.deepStrictEqual(roots, []);
+		}).pipe(Effect.scoped),
+	);
+
+	it.effect("biome_check refuses an explicit cwd that is in no workspace on a server outside any", () =>
+		Effect.gen(function* () {
+			const bare = yield* bareDir;
+			const elsewhere = yield* bareDir;
+			const harness = yield* makeHarness(bare);
+			yield* harness.initialize;
+			const result = asResult(yield* harness.callTool("biome_check", { cwd: elsewhere }));
+			assert.strictEqual(result.isError, true);
+			assert.ok(textOf(result).includes("cwd escapes the workspace root"), textOf(result));
 		}).pipe(Effect.scoped),
 	);
 

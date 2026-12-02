@@ -23,10 +23,10 @@ sources:
     resource: ../../packages/mcp/src/guard.ts
 generated:
   by: okfit/claude-code
-  at: 2026-12-02T17:45:43Z
+  at: 2026-12-02T19:08:42Z
 x-okfit-integrity:
   generated:
-    body: 1c0a4ccae48d90ff
+    body: 4aad26c4939c6400
 ---
 
 # savvy-mcp tool surface
@@ -72,7 +72,11 @@ directory and that the caller must pass `cwd` set to the project root; call
 it again with `cwd`. An explicit `cwd` that is in no workspace gets the
 tool's own not-found error instead. `biome_check` needs no workspace: its
 `cwd` is the directory to run from (the server's project directory, a
-directory inside it, or a git worktree of the same repository).
+directory inside it, or a git worktree of the same repository). When the
+server's own directory is in no workspace (the Copilot plugin root), pass
+`biome_check` a `cwd` set to the project root: the run is contained to that
+workspace's root. A server inside a workspace never widens its containment
+root, so a `cwd` in another repository is still refused.
 `SERVER_INSTRUCTIONS` and every tool's `cwd` description say all of
 this.[^mcp-guard][^mcp-server]
 
