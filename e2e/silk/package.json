@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"types:check": "tsc --noEmit"
+		"types:check": "effect-tsgo tsc --noEmit"
 	},
 	"devDependencies": {
 		"@effect/platform-node": "catalog:effected",

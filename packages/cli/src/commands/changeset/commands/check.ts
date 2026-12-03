@@ -27,6 +27,7 @@ import { CliExit, Doc } from "@effected/cli-kit";
 import { Changesets } from "@savvy-web/silk-effects";
 import { Effect } from "effect";
 import { Argument, Command } from "effect/cli";
+import { CommandError } from "../../../internal/command-error.js";
 import { DisplayPath } from "../../../internal/display-path.js";
 import type { ReportEnv } from "../../../internal/report.js";
 import { Report } from "../../../internal/report.js";
@@ -63,13 +64,13 @@ const dirArg = Argument.Directory("dir").pipe(Argument.withDefault(".changeset")
  *
  * @internal
  */
-export function changesetCheckSection(dir: string): Effect.Effect<CheckSection, Error> {
+export function changesetCheckSection(dir: string): Effect.Effect<CheckSection, CommandError> {
 	return Effect.gen(function* () {
 		const resolved = resolve(dir);
 		const packages = yield* workspacePackageNames(resolved);
 		const messages = yield* Effect.try({
 			try: () => ChangesetLinter.validate(resolved, { packages }),
-			catch: (e) => new Error(String(e)),
+			catch: (e) => CommandError.from(e, { message: `could not validate the changesets in ${dir}` }),
 		});
 
 		const byFile = new Map<string, LintMessage[]>();
@@ -127,7 +128,7 @@ export function changesetCheckSection(dir: string): Effect.Effect<CheckSection, 
  *
  * @internal
  */
-export function runChangesetCheck(dir: string): Effect.Effect<void, Error, CliExit | ReportEnv> {
+export function runChangesetCheck(dir: string): Effect.Effect<void, CommandError, CliExit | ReportEnv> {
 	return Effect.gen(function* () {
 		const section = yield* changesetCheckSection(dir);
 		yield* Report.print(section.blocks);

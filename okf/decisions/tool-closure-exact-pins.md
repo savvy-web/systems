@@ -34,14 +34,14 @@ sources:
     title: the effected tool pins its kit closure exactly; pin your own tool packages the same way
 generated:
   by: okfit/claude-code
-  at: 2026-12-01T07:45:44Z
+  at: 2026-12-03T07:39:50Z
 x-okfit-integrity:
   generated:
-    body: 7856f50f5934561f
+    body: 997bbaa4c5c21c36
   verified:
     by: human:spencer
-    at: 2026-12-02T17:44:26Z
-    content: 1b9875e4559c78b8
+    at: 2026-12-03T07:39:50Z
+    content: 87f93cebae7768bd
 verified:
   - by: human:spencer
     at: 2026-11-25T20:09:50Z
@@ -49,6 +49,8 @@ verified:
     at: 2026-11-25T20:32:47Z
   - by: human:spencer
     at: 2026-12-02T17:44:26Z
+  - by: human:spencer
+    at: 2026-12-03T07:39:50Z
 ---
 
 # The savvy tool closure pins its kit and in-repo edges exactly
@@ -81,7 +83,7 @@ Treat the tool closure as sealed:
 
 - **More releases, by design.** `updateInternalDependencies: patch` bumps a dependent whenever a dependency's new version leaves the dependent's range, and an exact `workspace:*` range is left by every release. Every silk-core or silk-effects release therefore auto-patch-bumps silk-effects (for silk-core), cli, mcp, changelog and silk, and every kit bump that moves the closure ripples a patch down to silk. The carrier's version names exactly what runs.[^changeset-config]
 - A tool released on an older kit release keeps working beside a repository that has moved to a newer one, until the tool next releases. Duplicate kit copies under a tool in a consumer's tree are expected and harmless; do not override them onto the host's versions.[^ledger-0011]
-- **Not sealed:** the pins cover the closure's direct kit and in-repo dependencies and, through them, every kit peer, not a kit library's own regular `dependencies`, which still float within their carets: `@effected/markdown@0.29.0` declares `@effected/source: ^0.5.0`, so a later install can take a newer `0.5.x` with no savvy release.[^carrier-closure] Nor is `effect` held everywhere: that pin comes from `@effected/pnpm-plugin-effected`'s overrides, which since 0.28.0 cover only the kit's own edges (`@effected/*>effect`) rather than the whole graph, and it holds only in a consumer repository that runs that pnpm config dependency. An npm, Yarn or bun consumer of silk, all supported, gets no such override, and there `effect` resolves from the tools' own exact `effect` pins plus the engine's `~4.1.0` peer.[^engine-deps] Those two gaps are why a much older tool can still need a bridge somewhere.
+- **Not sealed:** the pins cover the closure's direct kit and in-repo dependencies and, through them, every kit peer, not a kit library's own regular `dependencies`, which still float within their carets: `@effected/markdown@0.29.0` declares `@effected/source: ^0.5.0`, so a later install can take a newer `0.5.x` with no savvy release.[^carrier-closure] Nor is `effect` held everywhere: that pin comes from `@effected/pnpm-plugin-effected`'s overrides, which since 0.28.0 cover only the kit's own edges (`@effected/*>effect`) rather than the whole graph, and it holds only in a consumer repository that runs that pnpm config dependency. An npm, Yarn or bun consumer of silk, all supported, gets no such override, and there `effect` resolves from the tools' own exact `effect` pins plus the engine's `~4.2.0` peer.[^engine-deps] Those two gaps are why a much older tool can still need a bridge somewhere.
 - Removing an apparently unused kit dependency from a tool package can break installs; check the installed peer closure first.
 
 ## Enforcement

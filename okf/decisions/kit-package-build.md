@@ -7,7 +7,7 @@ tags: [build, architecture, deps]
 x-okfit-supersedes: per-package-prepare-builds.md
 generated:
   by: okfit/claude-code
-  at: 2026-12-01T07:45:44Z
+  at: 2026-12-03T07:39:51Z
 sources:
   - id: root-manifest
     resource: ../../package.json
@@ -25,11 +25,11 @@ sources:
     resource: https://github.com/spencerbeggs/effected/blob/main/plugin/skills/effected-renovate/references/ledger/0038-adopt-runtime-subdir-override.md
 x-okfit-integrity:
   generated:
-    body: d0eccd05c2c89fb7
+    body: daa8df8af00b3bbd
   verified:
     by: human:spencer
-    at: 2026-12-02T17:44:26Z
-    content: 864ab9c81e1d5fff
+    at: 2026-12-03T07:39:51Z
+    content: 6614aa5dd0238c11
 verified:
   - by: human:spencer
     at: 2026-11-10T15:52:01Z
@@ -39,6 +39,8 @@ verified:
     at: 2026-11-25T19:23:10Z
   - by: human:spencer
     at: 2026-12-02T17:44:26Z
+  - by: human:spencer
+    at: 2026-12-03T07:39:51Z
 ---
 
 # Build every package with the kit's effected package build, linked to source
@@ -49,8 +51,9 @@ The repository used to carry its own build toolchain: `@savvy-web/bundler` (tsdo
 
 ## Decision
 
-- Every package's `build` script is `effected package build`. Per-package settings live in `effected.toml` under `[package.build]`, `[package.build.meta]`, `[package.build.meta.tsdoc]` and `[package.bundle]`. The build writes `dist/prod/<group>/pkg` (group `npm`), `dist/prod/targets.json` and `dist/prod/issues.json`. tsconfigs extend `@effected/plugin/tsconfig/ecma.json`, and env declarations reference `@effected/plugin/env`.
+- Every package's `build` script is `effected package build`. Per-package settings live in `effected.toml` under `[package.build]`, `[package.build.meta]`, `[package.build.meta.tsdoc]` and `[package.bundle]`. The build writes `dist/prod/<group>/pkg` (group `npm`), `dist/prod/targets.json` and `dist/prod/issues.json`. Every package tsconfig extends `@effected/plugin/tsconfig/ecma.json` and `@effected/plugin/tsconfig/effect.json` together (the root extends silk's `./tsconfig/node/root.json` plus `effect.json`), and env declarations reference `@effected/plugin/env`.
 - Turborepo runs one `build` task, which depends on `types:check`; `types:check` depends on `^types:check`. Root `pnpm build` is `turbo run build`.[^turbo-config]
+- Every package's `types:check` script is `effect-tsgo tsc --noEmit`. `@effected/pnpm-plugin-effected` 0.29.0 serves `@effect/tsgo` and `typescript` as an exact pair in `catalog:effected` and hoists the `effect-tsgo` bin, and the `effect.json` profile runs the Effect language-service rules inside the typecheck: an error from a rule fails it, a warning does not.[^root-manifest]
 - Nothing builds on install. No package carries `prepare`, `build:dev`, `build:prod`, `publishConfig.directory` or `publishConfig.linkDirectory`, and no `dist/dev` tree exists. A workspace link resolves through the package's `exports` to its `src/` TypeScript.
 - pnpm scripts load that TypeScript through `nodeOptions: --import=tsx` in `pnpm-workspace.yaml`, with `tsx` a root devDependency from `catalog:effected`.[^workspace-config] The `savvy` and `savvy-mcp` bins register tsx themselves when they run as `.ts` (guarded by `import.meta.url.endsWith(".ts")`), so a git hook, the plugin's MCP launcher or a bare shell runs them from source without nodeOptions; a built `.js` bin never takes that branch.[^silk-bin]
 - The vitest global setup builds only `@savvy-web/silk...` — the packages whose built artifacts the carrier-bin, cli/mcp bin and packed-install suites execute.[^vitest-setup]
@@ -70,7 +73,7 @@ The repository used to carry its own build toolchain: `@savvy-web/bundler` (tsdo
 - A built bin inside the workspace still imports its siblings from source, so tests that spawn `dist/prod/npm/pkg/bin/*.js` pass `NODE_OPTIONS=--import=<absolute tsx file URL>`; a bare `--import=tsx` would resolve against the child's working directory.
 - `silk-effects`' `TurboInspector` and mcp's `turbo_inspect` default to the `build` task, and `packages/silk/layers.json` lists only `templates` and `pnpm-plugin-silk` as tooling.
 
-[^root-manifest]: `../../package.json` — root `prepare: husky`, `build: turbo run build`, and the `@savvy-web/changelog`, `@savvy-web/silk` and `tsx` devDependencies
+[^root-manifest]: `../../package.json` — root `prepare: husky`, `build: turbo run build`, `types:check: effect-tsgo tsc --noEmit`, and the `@savvy-web/changelog`, `@savvy-web/silk` and `tsx` devDependencies
 [^turbo-config]: `../../turbo.json` — the single `build` task and `types:check` on `^types:check`
 [^workspace-config]: `../../pnpm-workspace.yaml` — `nodeOptions: --import=tsx`
 [^vitest-setup]: `../../vitest.setup.ts` — `turbo run build --filter '@savvy-web/silk...'`

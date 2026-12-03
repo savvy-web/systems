@@ -42,7 +42,7 @@
 		"test": "vitest run",
 		"test:hooks": "NODE_OPTIONS= bash plugin/__test__/run-tests.sh",
 		"typecheck": "turbo run types:check",
-		"types:check": "tsc --noEmit"
+		"types:check": "effect-tsgo tsc --noEmit"
 	},
 	"devDependencies": {
 		"@effected/plugin": "catalog:effected",

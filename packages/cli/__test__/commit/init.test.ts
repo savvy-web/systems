@@ -160,7 +160,9 @@ describe("runCommitInit Effect program", () => {
 			const error = yield* Effect.flip(Effect.provide(handler, TestLayer));
 
 			expect(error).toMatchObject({ _tag: "SectionFileError", operation: "read", path: ".husky/commit-msg" });
-			expect(error).toHaveProperty("cause.reason._tag", "InvalidData");
+			// The cause is `@effected/files`' typed read error; the platform reason sits one level down.
+			expect(error).toHaveProperty("cause._tag", "AtomicFileReadError");
+			expect(error).toHaveProperty("cause.cause.reason._tag", "InvalidData");
 			expect(readFileSync(join(testDir, ".husky/commit-msg")).equals(original)).toBe(true);
 		}),
 	);

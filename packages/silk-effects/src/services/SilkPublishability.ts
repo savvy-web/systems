@@ -677,24 +677,14 @@ const declaredProvenanceOf = (declared: RawPublishTargets | undefined, id: strin
 /** True when a built target directory's package.json is `private: true`. Missing/unreadable/malformed → false. */
 const isTargetPrivate = (fs: FileSystem.FileSystem, targetDir: string): Effect.Effect<boolean> =>
 	fs.readFileString(join(targetDir, "package.json")).pipe(
-		Effect.flatMap((content) =>
-			Effect.try({
-				try: () => (JSON.parse(content) as { private?: boolean }).private === true,
-				catch: () => new Error("invalid package.json"),
-			}),
-		),
+		Effect.flatMap((content) => Effect.try(() => (JSON.parse(content) as { private?: boolean }).private === true)),
 		Effect.orElseSucceed(() => false),
 	);
 
 /** Read a raw `package.json` from disk via FileSystem; missing/unreadable/malformed → null. */
 const readRaw = (fs: FileSystem.FileSystem, packageJsonPath: string): Effect.Effect<RawPackageJson | null> =>
 	fs.readFileString(packageJsonPath).pipe(
-		Effect.flatMap((content) =>
-			Effect.try({
-				try: () => JSON.parse(content) as RawPackageJson,
-				catch: () => new Error("invalid package.json"),
-			}),
-		),
+		Effect.flatMap((content) => Effect.try(() => JSON.parse(content) as RawPackageJson)),
 		Effect.orElseSucceed(() => null),
 	);
 

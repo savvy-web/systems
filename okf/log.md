@@ -1,5 +1,12 @@
 # Log
 
+## 2026-12-03
+
+* Updated Build every package with the kit's effected package build, linked to source
+* Updated Kit Effect peers supplied via the effected catalog
+* Updated The savvy tool closure pins its kit and in-repo edges exactly
+* Updated silk-effects
+
 ## 2026-12-02
 
 * Updated @savvy-web/pnpm-plugin-silk catalog names

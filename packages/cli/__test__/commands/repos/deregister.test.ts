@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { Repos } from "@savvy-web/silk-effects";
+import { Repos } from "@savvy-web/silk-effects";
 import { Effect, Fiber, Layer } from "effect";
 
 import { runReposDeregister } from "../../../src/commands/repos/commands/deregister.js";
@@ -8,48 +8,54 @@ import { Interactive } from "../../utils/interactive.js";
 import { ReposStub } from "./fixtures.js";
 
 /** A drift report with one stale registration, two per-entry divergences (not stale, one via a path-claimed section), a mid-transition registration (not stale), and an unrelated drift. */
-const driftReport: Repos.ReposDriftReport = {
+const driftReport = Repos.ReposDriftReport.make({
 	clean: false,
 	drifts: [
-		{
+		Repos.RepoDrift.make({
 			name: ".repos/old",
 			kind: "localRegistrationDivergence",
 			detail: "local git config registers submodule .repos/old, which matches no manifest entry",
 			observedValue: ".repos/old",
-		},
-		{
+		}),
+		Repos.RepoDrift.make({
 			name: "spec",
 			kind: "localRegistrationDivergence",
 			detail: "manifest entry spec is canonically .repos/spec",
 			manifestValue: ".repos/spec",
 			observedValue: ".repos/spec-old",
-		},
-		{ name: "foo", kind: "urlMismatch", detail: "url drift", manifestValue: "a", observedValue: "b" },
+		}),
+		Repos.RepoDrift.make({
+			name: "foo",
+			kind: "urlMismatch",
+			detail: "url drift",
+			manifestValue: "a",
+			observedValue: "b",
+		}),
 		// A mid-add/remove transition (#563): .gitmodules still declares the
 		// section, so drift pairs the registration with an orphanGitmodulesEntry.
-		{
+		Repos.RepoDrift.make({
 			name: ".repos/transitional",
 			kind: "orphanGitmodulesEntry",
 			detail: ".gitmodules section has no manifest entry",
 			observedValue: ".repos/transitional",
-		},
-		{
+		}),
+		Repos.RepoDrift.make({
 			name: ".repos/transitional",
 			kind: "localRegistrationDivergence",
 			detail: "local git config registers .repos/transitional, which backs a still-declared .gitmodules section",
 			observedValue: ".repos/transitional",
-		},
+		}),
 		// A registration under a re-slugged section a manifest entry claims by
 		// path: drift reports it as that entry's divergence, with its manifest value.
-		{
+		Repos.RepoDrift.make({
 			name: "reslug",
 			kind: "localRegistrationDivergence",
 			detail: "local git config registers .repos/old-reslug, the section manifest entry reslug claims by its path",
 			manifestValue: ".repos/reslug",
 			observedValue: ".repos/old-reslug",
-		},
+		}),
 	],
-};
+});
 
 const recording = (report: Repos.ReposDriftReport = driftReport) => {
 	const calls: Array<string> = [];
@@ -107,7 +113,7 @@ describe("repos deregister", () => {
 
 	it.effect("at a terminal with nothing stale, a missing section is still the usage error", () =>
 		Effect.gen(function* () {
-			const { layer } = recording({ clean: true, drifts: [] });
+			const { layer } = recording(Repos.ReposDriftReport.make({ clean: true, drifts: [] }));
 			const { session, fiber } = yield* Interactive.run(
 				runReposDeregister("/repo", undefined).pipe(Effect.provide(layer)),
 			);

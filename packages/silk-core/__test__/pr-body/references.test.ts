@@ -20,7 +20,7 @@ describe("LinkedIssueRef.isClosed", () => {
 });
 
 describe("ClosingReferences.fromIssues", () => {
-	const issue = (number: number, state: string): LinkedIssueRef => ({ number, title: "t", state });
+	const issue = (number: number, state: string): LinkedIssueRef => LinkedIssueRef.make({ number, title: "t", state });
 
 	it("keeps open issues in order and drops closed ones, either spelling", () => {
 		const refs = ClosingReferences.fromIssues([

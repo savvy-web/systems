@@ -52,21 +52,21 @@ const dirtyReport: Repos.ReposStatusReport = {
 };
 
 /** A clean canned drift report: no drifts. */
-const cleanDriftReport: Repos.ReposDriftReport = { drifts: [], clean: true };
+const cleanDriftReport = Repos.ReposDriftReport.make({ drifts: [], clean: true });
 
 /** A dirty canned drift report: one drift. */
-const dirtyDriftReport: Repos.ReposDriftReport = {
+const dirtyDriftReport = Repos.ReposDriftReport.make({
 	drifts: [
-		{
+		Repos.RepoDrift.make({
 			name: "foo",
 			kind: "urlMismatch",
 			detail: 'manifest entry "foo" expects url "a" but .gitmodules records "b"',
 			manifestValue: "a",
 			observedValue: "b",
-		},
+		}),
 	],
 	clean: false,
-};
+});
 
 /** Build a stub `Repos.ReposManager` layer whose `status` resolves/fails as given. */
 function makeStubLayer(

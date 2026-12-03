@@ -23,14 +23,14 @@ sources:
     resource: ../../packages/silk-effects/src/services
 generated:
   by: okfit/claude-code
-  at: 2026-12-02T17:44:26Z
+  at: 2026-12-03T07:39:52Z
 x-okfit-integrity:
   generated:
-    body: 54b39e27afccf168
+    body: b2ab7a31ce01c506
   verified:
     by: human:spencer
-    at: 2026-12-02T17:44:26Z
-    content: 432ce2d0d5330f68
+    at: 2026-12-03T07:39:52Z
+    content: e2648e6b37c5444c
 verified:
   - by: human:spencer
     at: 2026-11-10T15:59:50Z
@@ -42,6 +42,8 @@ verified:
     at: 2026-11-25T19:23:10Z
   - by: human:spencer
     at: 2026-12-02T17:44:26Z
+  - by: human:spencer
+    at: 2026-12-03T07:39:52Z
 ---
 
 # silk-effects
@@ -128,7 +130,7 @@ The Silk publishability rule, the changeset-config accessors, and the composite 
 
 ## Dependencies and platform requirements
 
-`@savvy-web/silk-core` is a regular `workspace:*` dependency, published as the exact version; changelog, cli, mcp and silk depend on this package the same way, so every silk-core release patch-bumps this package and every silk-core or silk-effects release patch-bumps the tools above it. See [tool-closure-exact-pins](../decisions/tool-closure-exact-pins.md). `effect` is the sole framework peer (`catalog:effected:peers`, published as `~4.1.0`). Six kit packages — `@effected/changesets`, `@effected/commands`, `@effected/git`, `@effected/github`, `@effected/templates`, `@effected/workspaces` — are required peers (also `catalog:effected:peers`, published at a minor-floor caret) because their service or class identities cross this package's API boundary (templates and workspaces through the re-exported silk-core schemas); the rest of the kit are regular dependencies, written `catalog:effected:exact` because they resolve privately inside the sealed tool closure. See [kit-effect-peers-via-catalog](../decisions/kit-effect-peers-via-catalog.md). Consumers provide the platform layer and the working directory — no service defaults to `process.cwd()`.[^arch]
+`@savvy-web/silk-core` is a regular `workspace:*` dependency, published as the exact version; changelog, cli, mcp and silk depend on this package the same way, so every silk-core release patch-bumps this package and every silk-core or silk-effects release patch-bumps the tools above it. See [tool-closure-exact-pins](../decisions/tool-closure-exact-pins.md). `effect` is the sole framework peer (`catalog:effected:peers`, published as `~4.2.0`). Six kit packages — `@effected/changesets`, `@effected/commands`, `@effected/git`, `@effected/github`, `@effected/templates`, `@effected/workspaces` — are required peers (also `catalog:effected:peers`, published at a minor-floor caret) because their service or class identities cross this package's API boundary (templates and workspaces through the re-exported silk-core schemas); the rest of the kit are regular dependencies, written `catalog:effected:exact` because they resolve privately inside the sealed tool closure. See [kit-effect-peers-via-catalog](../decisions/kit-effect-peers-via-catalog.md). Consumers provide the platform layer and the working directory — no service defaults to `process.cwd()`.[^arch]
 
 ## Related concepts
 

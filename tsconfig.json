@@ -1,4 +1,4 @@
 {
 	"$schema": "https://json.schemastore.org/tsconfig.json",
-	"extends": "@savvy-web/silk/tsconfig/node/root.json"
+	"extends": ["@savvy-web/silk/tsconfig/node/root.json", "@effected/plugin/tsconfig/effect.json"]
 }

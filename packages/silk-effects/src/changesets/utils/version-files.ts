@@ -651,10 +651,7 @@ function readPackageName(dir: string): Effect.Effect<string, never, FileSystem.F
 	return Effect.gen(function* () {
 		const fs = yield* FileSystem.FileSystem;
 		const raw = yield* fs.readFileString(join(dir, "package.json"));
-		return yield* Effect.try({
-			try: () => (JSON.parse(raw) as { name?: string }).name,
-			catch: (e) => e,
-		});
+		return yield* Effect.try(() => (JSON.parse(raw) as { name?: string }).name);
 	}).pipe(
 		Effect.map((name) => name ?? "root"),
 		Effect.orElseSucceed(() => "root"),
@@ -668,10 +665,7 @@ function readPackageVersion(dir: string): Effect.Effect<string | undefined, neve
 		// `Effect.try`, not a bare `JSON.parse`: a throw inside `Effect.gen` is a
 		// DEFECT, which `orElseSucceed` below would not recover — and malformed
 		// JSON has to stay recoverable, as it was under the original try/catch.
-		return yield* Effect.try({
-			try: () => (JSON.parse(raw) as { version?: string }).version,
-			catch: (e) => e,
-		});
+		return yield* Effect.try(() => (JSON.parse(raw) as { version?: string }).version);
 	}).pipe(
 		// Absent, unreadable, or malformed all mean "no version here" — the same
 		// fail-soft contract the previous try/catch around `readFileSync` had.
