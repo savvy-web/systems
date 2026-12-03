@@ -16,14 +16,16 @@
 
 import { describe, expect, it } from "vitest";
 import { ManagedPrBody } from "../../src/pr-body/body.js";
-import type { LinkedIssueRef } from "../../src/pr-body/linked-issue.js";
+import { LinkedIssueRef } from "../../src/pr-body/linked-issue.js";
 import { Markers } from "../../src/pr-body/markers.js";
 import { ClosingReferences } from "../../src/pr-body/references.js";
 
 const SIGNOFF = "Signed-off-by: C. Spencer Beggs <spencer@savvyweb.systems>";
 
-const openIssue = (number: number, title = "Some title"): LinkedIssueRef => ({ number, title, state: "open" });
-const closedIssue = (number: number, title = "Done already"): LinkedIssueRef => ({ number, title, state: "closed" });
+const openIssue = (number: number, title = "Some title"): LinkedIssueRef =>
+	LinkedIssueRef.make({ number, title, state: "open" });
+const closedIssue = (number: number, title = "Done already"): LinkedIssueRef =>
+	LinkedIssueRef.make({ number, title, state: "closed" });
 
 const body = (linkedIssues: ReadonlyArray<LinkedIssueRef>): string =>
 	ManagedPrBody.build({
@@ -90,7 +92,7 @@ describe("ManagedPrBody.build — the linking contract", () => {
 		// Ruled in #419: closedness goes through LinkedIssueRef.isClosed, which
 		// lowercases — a bare `state !== "closed"` comparison would re-link (and
 		// on merge auto-close) an issue a GraphQL payload reported CLOSED.
-		const graphqlClosed: LinkedIssueRef = { number: 11, title: "Done", state: "CLOSED" };
+		const graphqlClosed = LinkedIssueRef.make({ number: 11, title: "Done", state: "CLOSED" });
 		expect(body([openIssue(10), graphqlClosed])).not.toContain("#11");
 	});
 

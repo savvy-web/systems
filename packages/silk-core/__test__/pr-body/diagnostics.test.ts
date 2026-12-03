@@ -6,12 +6,13 @@
 import { describe, expect, it } from "vitest";
 import { ManagedPrBody } from "../../src/pr-body/body.js";
 import { PrBodyDiagnostic } from "../../src/pr-body/diagnostics.js";
+import { LinkedIssueRef } from "../../src/pr-body/linked-issue.js";
 
 describe("PrBodyDiagnostic.scan", () => {
 	it("reports nothing for a well-formed generated body", () => {
 		const body = ManagedPrBody.build({
 			subject: "release: 1.0.0",
-			linkedIssues: [{ number: 1, title: "t", state: "open" }],
+			linkedIssues: [LinkedIssueRef.make({ number: 1, title: "t", state: "open" })],
 			signoff: "Signed-off-by: A <a@b.c>",
 			summary: "",
 		});
