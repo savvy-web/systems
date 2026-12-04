@@ -27,6 +27,15 @@ import type { GitHubCommitInfo } from "../vendor/github-info.js";
 import { getGitHubInfo } from "../vendor/github-info.js";
 
 /**
+ * The `operation` of the {@link GitHubApiError} a lookup fails with when the
+ * changelog build was given no `changelogInfo`. The formatter recovers from it
+ * silently, since the build has already warned once that attribution is off.
+ *
+ * @internal
+ */
+export const GITHUB_UNCONFIGURED_OPERATION = "changelogInfo:unconfigured";
+
+/**
  * Service interface for GitHub API operations.
  *
  * Describes the single `getInfo` operation that resolves a commit hash to

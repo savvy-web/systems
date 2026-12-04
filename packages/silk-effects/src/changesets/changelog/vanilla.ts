@@ -11,7 +11,7 @@
  * package. `__test__/changesets/changelog__vanilla.test.ts` holds its output
  * equal to `\@changesets/changelog-git`'s.
  *
- * @see {@link changelogFunctions} in `./index.ts` for the silk formatter
+ * @see {@link makeChangelogFunctions} in `./index.ts` for the silk formatter
  *   this is the vanilla alternative to
  */
 

@@ -2,14 +2,53 @@
  * Class-based API wrapper for changelog formatting.
  *
  * Provides a static class interface that delegates to the underlying
- * Changesets API-compatible default export.
+ * Changesets API-compatible factory, `makeChangelogFunctions`.
  *
  * @internal
  */
 
+import type { ChangelogInfo } from "@effected/github";
+import type { Layer } from "effect";
+
+import type { MakeChangelogFunctionsOptions } from "../changelog/index.js";
 import { makeChangelogFunctions } from "../changelog/index.js";
 import type { ChangesetLogModeValue } from "../utils/logger.js";
-import type { ModCompWithPackage, NewChangesetWithCommit, VersionType } from "../vendor/types.js";
+import type { ChangelogFunctions, ModCompWithPackage, NewChangesetWithCommit, VersionType } from "../vendor/types.js";
+
+type ModeKey = ChangesetLogModeValue | "default";
+
+/** Builds with no `changelogInfo`, one per log mode. */
+const withoutInfo = new Map<ModeKey, ChangelogFunctions>();
+/** Builds over a host's `changelogInfo` layer, one per log mode; dropped with the layer. */
+const withInfo = new WeakMap<Layer.Layer<ChangelogInfo>, Map<ModeKey, ChangelogFunctions>>();
+
+/**
+ * The one `ChangelogFunctions` build for these options, so repeated static
+ * calls share its runtime, its GitHub lookups' batching and its warn-once
+ * flag instead of building a fresh one per line.
+ *
+ * @internal
+ */
+const cacheFor = (info: Layer.Layer<ChangelogInfo> | undefined): Map<ModeKey, ChangelogFunctions> => {
+	if (info === undefined) return withoutInfo;
+	let cache = withInfo.get(info);
+	if (cache === undefined) {
+		cache = new Map();
+		withInfo.set(info, cache);
+	}
+	return cache;
+};
+
+const functionsFor = (options: MakeChangelogFunctionsOptions): ChangelogFunctions => {
+	const cache = cacheFor(options.changelogInfo);
+	const mode: ModeKey = options.logMode ?? "default";
+	let functions = cache.get(mode);
+	if (functions === undefined) {
+		functions = makeChangelogFunctions(options);
+		cache.set(mode, functions);
+	}
+	return functions;
+};
 
 /**
  * Static class wrapper for changelog formatting operations.
@@ -22,7 +61,7 @@ import type { ModCompWithPackage, NewChangesetWithCommit, VersionType } from "..
  *
  * @remarks
  * This class provides the same formatting capabilities as the
- * `\@savvy-web/changesets/changelog` subpath export, but through a
+ * `\@savvy-web/changelog` package, but through a
  * class-based API rather than the Changesets default-export convention.
  * The underlying formatter parses conventional commit prefixes from the
  * changeset summary to determine the section category (via
@@ -106,22 +145,22 @@ export class Changelog {
 	 * @param versionType - The semantic version bump type (`"major"`, `"minor"`, or `"patch"`)
 	 * @param options - Configuration object; must include `repo` in `"owner/repo"` format.
 	 *   Pass `null` to use defaults (no GitHub link resolution).
-	 * @param logMode - How a failed GitHub lookup is reported (`"stderr"` when omitted);
-	 *   the host reads its own environment and passes `"github"` / `"silent"` — this
-	 *   engine never does. See `ChangesetLogMode`.
+	 * @param functions - The `changelogInfo` commit metadata comes from and the
+	 *   `logMode` warnings use, as {@link makeChangelogFunctions} takes them. The host
+	 *   builds both from its own environment (see `changelogInfoFromEnv`) — this engine
+	 *   never reads it. Without `changelogInfo` attribution is off, with one warning.
+	 *   Calls with the same `changelogInfo` layer (or none) and `logMode` share one
+	 *   build, so that warning appears once however many lines are formatted, and
+	 *   concurrent lookups batch into one GitHub query.
 	 * @returns A promise resolving to the formatted markdown string
 	 */
 	static async formatReleaseLine(
 		changeset: NewChangesetWithCommit,
 		versionType: VersionType,
 		options: Record<string, unknown> | null,
-		logMode?: ChangesetLogModeValue,
+		functions: MakeChangelogFunctionsOptions = {},
 	): Promise<string> {
-		return makeChangelogFunctions(logMode === undefined ? {} : { logMode }).getReleaseLine(
-			changeset,
-			versionType,
-			options,
-		);
+		return functionsFor(functions).getReleaseLine(changeset, versionType, options);
 	}
 
 	/**
@@ -137,8 +176,7 @@ export class Changelog {
 	 *   old/new versions and package metadata
 	 * @param options - Configuration object; must include `repo` in `"owner/repo"` format.
 	 *   Pass `null` to use defaults.
-	 * @param logMode - How a failed GitHub lookup is reported (`"stderr"` when omitted);
-	 *   see {@link Changelog.formatReleaseLine}.
+	 * @param functions - The `changelogInfo` and `logMode`; see {@link Changelog.formatReleaseLine}.
 	 * @returns A promise resolving to the formatted markdown string containing
 	 *   the dependency update table
 	 */
@@ -146,12 +184,8 @@ export class Changelog {
 		changesets: NewChangesetWithCommit[],
 		dependenciesUpdated: ModCompWithPackage[],
 		options: Record<string, unknown> | null,
-		logMode?: ChangesetLogModeValue,
+		functions: MakeChangelogFunctionsOptions = {},
 	): Promise<string> {
-		return makeChangelogFunctions(logMode === undefined ? {} : { logMode }).getDependencyReleaseLine(
-			changesets,
-			dependenciesUpdated,
-			options,
-		);
+		return functionsFor(functions).getDependencyReleaseLine(changesets, dependenciesUpdated, options);
 	}
 }

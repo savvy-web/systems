@@ -17,7 +17,7 @@
 		"@effected/workspaces": "catalog:effected",
 		"@savvy-web/silk-core": "workspace:*",
 		"effect": "catalog:effected",
-		"pluginfinity": "^0.7.1",
+		"pluginfinity": "^0.7.3",
 		"vitest": "catalog:vitest"
 	}
 }

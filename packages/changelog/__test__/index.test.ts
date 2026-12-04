@@ -13,9 +13,9 @@ describe("@savvy-web/changelog", () => {
 
 	describe("logMode() — the host adapter reads process.env, the engine never does", () => {
 		// Each branch re-imports the module under a stubbed environment and
-		// observes the mode through the one path that warns: a failed GitHub
-		// lookup. GITHUB_TOKEN is unset, so the host builds no client, every
-		// lookup fails typed, and no network is touched.
+		// observes the mode through the one path that warns: GITHUB_TOKEN is
+		// unset, so the host builds no client and the engine warns once that
+		// attribution is off. No network is touched.
 		afterEach(() => {
 			vi.unstubAllEnvs();
 			vi.resetModules();
@@ -47,12 +47,13 @@ describe("@savvy-web/changelog", () => {
 		it("GITHUB_ACTIONS=true (no VITEST) → github annotation", async () => {
 			const calls = await warnUnderEnv({ VITEST: undefined, GITHUB_ACTIONS: "true" });
 			expect(calls).toHaveLength(1);
-			expect(calls[0]).toMatch(/^::warning::Could not fetch GitHub info for commit:/);
+			expect(calls[0]).toMatch(/^::warning::Changelog attribution is off: /);
 		});
 
 		it("neither → stderr", async () => {
 			const calls = await warnUnderEnv({ VITEST: undefined, GITHUB_ACTIONS: undefined });
-			expect(calls).toEqual(["Could not fetch GitHub info for commit:"]);
+			expect(calls).toHaveLength(1);
+			expect(calls[0]).toMatch(/^Changelog attribution is off: /);
 		});
 	});
 });

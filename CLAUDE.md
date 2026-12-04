@@ -14,7 +14,7 @@ Load when adding a `workspace:*` edge between packages or moving code across a l
 - **cli** (`@savvy-web/cli`) — the `savvy` binary (`init`/`check`/`commit`/`changeset`/`lint`/`clean`/`repos`). See `packages/cli/CLAUDE.md`.
 - **mcp** (`@savvy-web/mcp`) — the spawnable `savvy-mcp` server: an Effect-native `McpServer` (`effect/ai`), one Layer over stdio, ten tools, no resources. See `packages/mcp/CLAUDE.md`.
 - **silk** (`@savvy-web/silk`) — the single install-target of config-integration shims + Biome asset, AND the carrier of the `savvy`/`savvy-mcp` bins. See `packages/silk/CLAUDE.md`.
-- **changelog** (`@savvy-web/changelog`) — the standalone changesets changelog generator; the installable identity for silk-effects' `Changesets.changelogFunctions` and the canonical `.changeset/config.json` changelog id. See `packages/changelog/CLAUDE.md`.
+- **changelog** (`@savvy-web/changelog`) — the standalone changesets changelog generator; the host that builds silk-effects' `Changesets.makeChangelogFunctions` (with `changelogInfoFromEnv` attribution) and the canonical `.changeset/config.json` changelog id. See `packages/changelog/CLAUDE.md`.
 - **templates** (`@savvy-web/templates`) — pure-function project scaffolding. See `packages/templates/CLAUDE.md`.
 - **pnpm-plugin-silk** (`@savvy-web/pnpm-plugin-silk`) — the unified pnpm config dependency distributing the purpose-scoped catalogs and install-time policy across the ecosystem. See `packages/pnpm-plugin-silk/CLAUDE.md`.
 

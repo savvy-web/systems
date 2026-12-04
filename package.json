@@ -26,7 +26,7 @@
 		"ci:build": "CI=\"true\" turbo run build --log-order=grouped --output-logs=full --log-prefix=none",
 		"ci:test": "CI=\"true\" vitest run",
 		"ci:version": "savvy changeset version && pnpm --filter @savvy-web/ai-plugins run build && biome format --write .",
-		"claude": "claude --plugin-dir=plugin/builds/claude",
+		"claude": "NODE_OPTIONS= claude --plugin-dir=plugin/builds/claude",
 		"dev:mcp": "turbo run inspect --filter=@savvy-web/mcp",
 		"init": "savvy init",
 		"lint": "biome check --max-diagnostics=none",
@@ -64,7 +64,7 @@
 		"runtime": [
 			{
 				"name": "node",
-				"version": "26.13.1",
+				"version": "26.14.0",
 				"onFail": "ignore"
 			}
 		]

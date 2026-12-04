@@ -1,8 +1,11 @@
 /**
- * Changesets API changelog formatter — `\@savvy-web/changesets/changelog`
+ * Changesets API changelog formatter — the factory behind `\@savvy-web/changelog`
  *
- * This module is the default export consumed by the Changesets CLI via the
- * `changelog` field in `.changeset/config.json`. It implements the kit's
+ * This module is the factory a host (`\@savvy-web/changelog` under the
+ * Changesets CLI) calls to build the value its `changelog` id default-exports.
+ * There is deliberately no zero-config build here: a host must choose a
+ * `changelogInfo` (see {@link changelogInfoFromEnv}) or knowingly go without
+ * attribution. It implements the kit's
  * `ChangelogFunctions` contract (`\@effected/changesets`, structurally
  * identical to `\@changesets/types`' so it loads under `\@changesets/cli`), wiring the
  * Effect-based formatting pipeline into the async API that Changesets expects.
@@ -21,7 +24,7 @@
  *
  * ```json
  * {
- *   "changelog": ["\@savvy-web/changesets/changelog", { "repo": "savvy-web/package-name" }]
+ *   "changelog": ["\@savvy-web/changelog", { "repo": "savvy-web/package-name" }]
  * }
  * ```
  *
@@ -41,7 +44,7 @@
  * ```json
  * {
  *   "$schema": "https://unpkg.com/\@changesets/config\@3.1.1/schema.json",
- *   "changelog": ["\@savvy-web/changesets/changelog", { "repo": "savvy-web/my-package" }],
+ *   "changelog": ["\@savvy-web/changelog", { "repo": "savvy-web/my-package" }],
  *   "commit": false,
  *   "access": "public"
  * }
@@ -51,34 +54,130 @@
  * @see {@link getDependencyReleaseLine} in `./getDependencyReleaseLine.ts` for dependency table formatting
  */
 
-import type { ChangelogInfo } from "@effected/github";
-import { Effect, Layer, ManagedRuntime } from "effect";
+import { ChangelogInfo, GitHubClient } from "@effected/github";
+import { Effect, Layer, ManagedRuntime, Redacted } from "effect";
 
 import { GitHubApiError } from "../errors.js";
 import { validateChangesetOptions } from "../schemas/options.js";
-import { GitHubService } from "../services/github.js";
+import { GITHUB_UNCONFIGURED_OPERATION, GitHubService } from "../services/github.js";
 import type { ChangesetLogModeValue } from "../utils/logger.js";
-import { ChangesetLogMode } from "../utils/logger.js";
+import { ChangesetLogMode, logWarning } from "../utils/logger.js";
 import type { ChangelogFunctions } from "../vendor/types.js";
 import { getDependencyReleaseLine as getDependencyReleaseLineEffect } from "./getDependencyReleaseLine.js";
 import { getReleaseLine as getReleaseLineEffect } from "./getReleaseLine.js";
 
 /**
- * The `GitHubService` a build with no `changelogInfo` gets: every lookup fails
- * with a {@link GitHubApiError}, which the formatters already recover from by
- * omitting attribution — the same line upstream renders when it has no token.
+ * The one warning a build with no `changelogInfo` gives, on its first lookup.
  *
  * @internal
  */
-const GitHubUnavailable: Layer.Layer<GitHubService> = Layer.succeed(GitHubService, {
-	getInfo: (params) =>
-		Effect.fail(
-			new GitHubApiError({
-				operation: "getCommitInfo",
-				reason: `no GitHub client configured to look up commit ${params.commit}`,
+export const ATTRIBUTION_OFF_WARNING =
+	"Changelog attribution is off: makeChangelogFunctions was given no changelogInfo, so no commit is looked up and lines render without PR links or author credit. Pass changelogInfo, for example Changesets.changelogInfoFromEnv(process.env) with GITHUB_TOKEN set.";
+
+/**
+ * The `GitHubService` a build with no `changelogInfo` gets: the first lookup
+ * warns once, naming the cause, and every lookup fails with a
+ * {@link GitHubApiError} whose `operation` marks it unconfigured, which the
+ * formatter recovers from silently by omitting attribution — the same line
+ * upstream renders when it has no token. Built per factory call, so "once"
+ * means once per `ChangelogFunctions` object.
+ *
+ * @internal
+ */
+const makeGitHubUnavailable = (): Layer.Layer<GitHubService> => {
+	let warned = false;
+	return Layer.succeed(GitHubService, {
+		getInfo: (params) =>
+			Effect.suspend(() => {
+				const warn = warned ? Effect.void : logWarning(ATTRIBUTION_OFF_WARNING);
+				warned = true;
+				return warn;
+			}).pipe(
+				Effect.andThen(
+					Effect.fail(
+						new GitHubApiError({
+							operation: GITHUB_UNCONFIGURED_OPERATION,
+							reason: `no GitHub client configured to look up commit ${params.commit}`,
+						}),
+					),
+				),
+			),
+	});
+};
+
+/**
+ * Options for {@link changelogInfoFromEnv}.
+ *
+ * @public
+ */
+export interface ChangelogInfoFromEnvOptions {
+	/** The `User-Agent` the GitHub client sends. */
+	readonly userAgent?: string | undefined;
+}
+
+/**
+ * The GitHub API root for a GitHub Enterprise Server, or `undefined` for
+ * github.com. `GITHUB_API_URL` is what Actions sets; `GITHUB_GRAPHQL_URL`
+ * (`https://<host>/api/graphql`) is the variable `\@changesets/get-github-info`
+ * documented, so it is honoured too, mapped to its REST root.
+ *
+ * @internal
+ */
+const baseUrlFromEnv = (env: Readonly<Record<string, string | undefined>>): string | undefined => {
+	const api = env.GITHUB_API_URL;
+	if (api) return api;
+	const graphql = env.GITHUB_GRAPHQL_URL;
+	if (graphql && graphql !== "https://api.github.com/graphql") return graphql.replace(/\/graphql\/?$/, "/v3");
+	return undefined;
+};
+
+/**
+ * Build the `changelogInfo` for {@link makeChangelogFunctions} from an
+ * environment record, the way a host process finds its GitHub credentials.
+ *
+ * @remarks
+ * Reads `GITHUB_TOKEN` (as `\@changesets/get-github-info` does) and the server
+ * from `GITHUB_API_URL`, or `GITHUB_GRAPHQL_URL` mapped to its REST root, and
+ * returns `ChangelogInfo.layer` over a token-authenticated `GitHubClient`.
+ * Returns `undefined` when no token is set, which {@link makeChangelogFunctions}
+ * treats as "attribution off" and reports once.
+ *
+ * The engine never reads `process.env` itself: the host passes its own
+ * environment, at the moment it chooses, so one host's environment is never
+ * baked into another's.
+ *
+ * @example
+ * ```typescript
+ * import { Changesets } from "\@savvy-web/silk-effects";
+ *
+ * export default Changesets.makeChangelogFunctions({
+ *   changelogInfo: Changesets.changelogInfoFromEnv(process.env, { userAgent: "my-host" }),
+ * });
+ * ```
+ *
+ * @param env - The environment to read, typically the host's `process.env`
+ * @param options - The client's user agent
+ * @returns The `ChangelogInfo` layer, or `undefined` when `GITHUB_TOKEN` is unset or empty
+ *
+ * @public
+ */
+export function changelogInfoFromEnv(
+	env: Readonly<Record<string, string | undefined>>,
+	options: ChangelogInfoFromEnvOptions = {},
+): Layer.Layer<ChangelogInfo> | undefined {
+	const token = env.GITHUB_TOKEN;
+	if (!token) return undefined;
+	const baseUrl = baseUrlFromEnv(env);
+	return ChangelogInfo.layer.pipe(
+		Layer.provide(
+			GitHubClient.layerFromToken({
+				token: Redacted.make(token),
+				...(options.userAgent === undefined ? {} : { userAgent: options.userAgent }),
+				...(baseUrl === undefined ? {} : { baseUrl }),
 			}),
 		),
-});
+	);
+}
 
 /**
  * Options for {@link makeChangelogFunctions}.
@@ -94,9 +193,10 @@ export interface MakeChangelogFunctionsOptions {
 	/**
 	 * Where commit metadata comes from: `\@effected/github`'s `ChangelogInfo`,
 	 * typically `ChangelogInfo.layer` over a `GitHubClient` the host builds from
-	 * its own token and server. Omit it and every lookup fails typed, so lines
-	 * render without attribution — this engine reads no environment to find a
-	 * token itself.
+	 * its own token and server ({@link changelogInfoFromEnv} builds it from an
+	 * environment record). Omit it and attribution is off: the first lookup
+	 * warns once, naming the cause, and lines render without PR links or
+	 * author credit — this engine reads no environment to find a token itself.
 	 */
 	readonly changelogInfo?: Layer.Layer<ChangelogInfo> | undefined;
 }
@@ -123,7 +223,7 @@ export interface MakeChangelogFunctionsOptions {
 export function makeChangelogFunctions(options: MakeChangelogFunctionsOptions = {}): ChangelogFunctions {
 	const github =
 		options.changelogInfo === undefined
-			? GitHubUnavailable
+			? makeGitHubUnavailable()
 			: GitHubService.layer.pipe(Layer.provide(options.changelogInfo));
 	let runtime: ManagedRuntime.ManagedRuntime<GitHubService, never> | undefined;
 	const run = <A, E>(program: Effect.Effect<A, E, GitHubService>): Promise<A> => {
@@ -151,18 +251,3 @@ export function makeChangelogFunctions(options: MakeChangelogFunctionsOptions = 
 			),
 	};
 }
-
-/**
- * Changesets API `ChangelogFunctions` implementation with the default warning
- * mode (`"stderr"`).
- *
- * @remarks
- * Equivalent to `makeChangelogFunctions()`. A host that runs under GitHub
- * Actions or a test runner should call {@link makeChangelogFunctions} with the
- * mode it detects instead.
- *
- * @internal
- */
-const changelogFunctions: ChangelogFunctions = makeChangelogFunctions();
-
-export default changelogFunctions;

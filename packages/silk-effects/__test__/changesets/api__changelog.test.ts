@@ -1,3 +1,4 @@
+import { ChangelogInfo } from "@effected/github";
 import { describe, expect, it, vi } from "vitest";
 
 import { Changelog } from "../../src/changesets/api/changelog.js";
@@ -10,7 +11,6 @@ const { getReleaseLine, getDependencyReleaseLine, makeChangelogFunctions } = vi.
 });
 
 vi.mock("../../src/changesets/changelog/index.js", () => ({
-	default: { getReleaseLine, getDependencyReleaseLine },
 	makeChangelogFunctions,
 }));
 
@@ -36,20 +36,38 @@ describe("Changelog", () => {
 		expect(getDependencyReleaseLine).toHaveBeenCalledWith([], [], { repo: "owner/repo" });
 	});
 
-	it("omitting logMode builds the functions with no options (the stderr default)", async () => {
+	it("omitting the functions options builds once with none (stderr, no attribution), shared by both statics", async () => {
+		vi.resetModules();
+		const { Changelog: Fresh } = await import("../../src/changesets/api/changelog.js");
 		makeChangelogFunctions.mockClear();
-		await Changelog.formatReleaseLine(changeset, "minor", { repo: "owner/repo" });
-		await Changelog.formatDependencyReleaseLine([], [], { repo: "owner/repo" });
-		expect(makeChangelogFunctions).toHaveBeenCalledTimes(2);
-		expect(makeChangelogFunctions).toHaveBeenNthCalledWith(1, {});
-		expect(makeChangelogFunctions).toHaveBeenNthCalledWith(2, {});
+		await Fresh.formatReleaseLine(changeset, "minor", { repo: "owner/repo" });
+		await Fresh.formatReleaseLine(changeset, "minor", { repo: "owner/repo" });
+		await Fresh.formatDependencyReleaseLine([], [], { repo: "owner/repo" });
+		expect(makeChangelogFunctions).toHaveBeenCalledTimes(1);
+		expect(makeChangelogFunctions).toHaveBeenCalledWith({});
 	});
 
-	it("routes an explicit logMode into makeChangelogFunctions on both statics", async () => {
+	it("builds once per changelogInfo layer and logMode, and routes both into makeChangelogFunctions", async () => {
+		vi.resetModules();
+		const { Changelog: Fresh } = await import("../../src/changesets/api/changelog.js");
 		makeChangelogFunctions.mockClear();
-		await Changelog.formatReleaseLine(changeset, "minor", { repo: "owner/repo" }, "github");
-		await Changelog.formatDependencyReleaseLine([], [], { repo: "owner/repo" }, "silent");
-		expect(makeChangelogFunctions).toHaveBeenNthCalledWith(1, { logMode: "github" });
-		expect(makeChangelogFunctions).toHaveBeenNthCalledWith(2, { logMode: "silent" });
+		const changelogInfo = ChangelogInfo.layerTest();
+		const other = ChangelogInfo.layerTest();
+		await Fresh.formatReleaseLine(changeset, "minor", { repo: "owner/repo" }, { logMode: "github", changelogInfo });
+		await Fresh.formatDependencyReleaseLine([], [], { repo: "owner/repo" }, { logMode: "github", changelogInfo });
+		await Fresh.formatReleaseLine(changeset, "minor", { repo: "owner/repo" }, { logMode: "silent", changelogInfo });
+		await Fresh.formatReleaseLine(
+			changeset,
+			"minor",
+			{ repo: "owner/repo" },
+			{ logMode: "github", changelogInfo: other },
+		);
+		await Fresh.formatDependencyReleaseLine([], [], { repo: "owner/repo" }, { logMode: "silent" });
+		expect(makeChangelogFunctions.mock.calls).toEqual([
+			[{ logMode: "github", changelogInfo }],
+			[{ logMode: "silent", changelogInfo }],
+			[{ logMode: "github", changelogInfo: other }],
+			[{ logMode: "silent" }],
+		]);
 	});
 });
