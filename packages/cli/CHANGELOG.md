@@ -1,5 +1,15 @@
 # @savvy-web/cli
 
+## 3.9.8
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/cli-kit | dependency | updated | 0.35.0 | 0.36.0 |
+| @effected/env | dependency | updated | 0.13.0 | 0.14.0 |
+| @savvy-web/silk-effects | dependency | updated | 14.2.1 | 15.0.0 |
+
 ## 3.9.7
 
 ### Bug Fixes
