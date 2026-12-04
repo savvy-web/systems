@@ -7,9 +7,48 @@
  * @internal
  */
 
+import type { ChangelogInfo } from "@effected/github";
+import type { Layer } from "effect";
+
 import type { MakeChangelogFunctionsOptions } from "../changelog/index.js";
 import { makeChangelogFunctions } from "../changelog/index.js";
-import type { ModCompWithPackage, NewChangesetWithCommit, VersionType } from "../vendor/types.js";
+import type { ChangesetLogModeValue } from "../utils/logger.js";
+import type { ChangelogFunctions, ModCompWithPackage, NewChangesetWithCommit, VersionType } from "../vendor/types.js";
+
+type ModeKey = ChangesetLogModeValue | "default";
+
+/** Builds with no `changelogInfo`, one per log mode. */
+const withoutInfo = new Map<ModeKey, ChangelogFunctions>();
+/** Builds over a host's `changelogInfo` layer, one per log mode; dropped with the layer. */
+const withInfo = new WeakMap<Layer.Layer<ChangelogInfo>, Map<ModeKey, ChangelogFunctions>>();
+
+/**
+ * The one `ChangelogFunctions` build for these options, so repeated static
+ * calls share its runtime, its GitHub lookups' batching and its warn-once
+ * flag instead of building a fresh one per line.
+ *
+ * @internal
+ */
+const cacheFor = (info: Layer.Layer<ChangelogInfo> | undefined): Map<ModeKey, ChangelogFunctions> => {
+	if (info === undefined) return withoutInfo;
+	let cache = withInfo.get(info);
+	if (cache === undefined) {
+		cache = new Map();
+		withInfo.set(info, cache);
+	}
+	return cache;
+};
+
+const functionsFor = (options: MakeChangelogFunctionsOptions): ChangelogFunctions => {
+	const cache = cacheFor(options.changelogInfo);
+	const mode: ModeKey = options.logMode ?? "default";
+	let functions = cache.get(mode);
+	if (functions === undefined) {
+		functions = makeChangelogFunctions(options);
+		cache.set(mode, functions);
+	}
+	return functions;
+};
 
 /**
  * Static class wrapper for changelog formatting operations.
@@ -110,6 +149,9 @@ export class Changelog {
 	 *   `logMode` warnings use, as {@link makeChangelogFunctions} takes them. The host
 	 *   builds both from its own environment (see `changelogInfoFromEnv`) — this engine
 	 *   never reads it. Without `changelogInfo` attribution is off, with one warning.
+	 *   Calls with the same `changelogInfo` layer (or none) and `logMode` share one
+	 *   build, so that warning appears once however many lines are formatted, and
+	 *   concurrent lookups batch into one GitHub query.
 	 * @returns A promise resolving to the formatted markdown string
 	 */
 	static async formatReleaseLine(
@@ -118,7 +160,7 @@ export class Changelog {
 		options: Record<string, unknown> | null,
 		functions: MakeChangelogFunctionsOptions = {},
 	): Promise<string> {
-		return makeChangelogFunctions(functions).getReleaseLine(changeset, versionType, options);
+		return functionsFor(functions).getReleaseLine(changeset, versionType, options);
 	}
 
 	/**
@@ -144,6 +186,6 @@ export class Changelog {
 		options: Record<string, unknown> | null,
 		functions: MakeChangelogFunctionsOptions = {},
 	): Promise<string> {
-		return makeChangelogFunctions(functions).getDependencyReleaseLine(changesets, dependenciesUpdated, options);
+		return functionsFor(functions).getDependencyReleaseLine(changesets, dependenciesUpdated, options);
 	}
 }

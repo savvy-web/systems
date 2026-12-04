@@ -23,7 +23,7 @@ Or name `@savvy-web/changelog` as the changelog id, which does exactly this.
 
 ### `Changelog.formatReleaseLine` and `formatDependencyReleaseLine` take an options object
 
-Their trailing `logMode` argument is now a `MakeChangelogFunctionsOptions` object, so a caller can pass `changelogInfo` as well as the log mode.
+Their trailing `logMode` argument is now a `MakeChangelogFunctionsOptions` object, so a caller can pass `changelogInfo` as well as the log mode. Calls with the same `changelogInfo` layer (or none) and log mode now share one build, so the attribution-off warning appears once across a run rather than once per line, and concurrent lookups batch into one GitHub query.
 
 **Migration:** change `Changelog.formatReleaseLine(changeset, type, options, "github")` to `Changelog.formatReleaseLine(changeset, type, options, { logMode: "github", changelogInfo })`.
 

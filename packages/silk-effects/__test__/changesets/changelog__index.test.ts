@@ -2,6 +2,7 @@ import { ChangelogInfo, CommitChangelogInfo, InvalidChangelogRefError } from "@e
 import { Effect, Layer, Option } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
+import { Changelog } from "../../src/changesets/api/changelog.js";
 import {
 	ATTRIBUTION_OFF_WARNING,
 	changelogInfoFromEnv,
@@ -168,6 +169,24 @@ describe("changelog/index (export boundary)", () => {
 				expect(warn).toHaveBeenCalledTimes(1);
 				expect(warn.mock.calls[0]).toEqual([ATTRIBUTION_OFF_WARNING]);
 				expect(ATTRIBUTION_OFF_WARNING).toMatch(/changelogInfo/);
+			} finally {
+				warn.mockRestore();
+			}
+		});
+
+		it("the Changelog statics warn once across calls, not once per formatted line", async () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			try {
+				for (const commit of ["abc1234567890", "def4567890123", "0123456789abc"]) {
+					await Changelog.formatReleaseLine(
+						{ id: commit, summary: "feat: via statics", releases: [{ name: "test-pkg", type: "minor" }], commit },
+						"minor",
+						OPTIONS,
+						{ logMode: "github" },
+					);
+				}
+				expect(warn).toHaveBeenCalledTimes(1);
+				expect(warn.mock.calls[0]?.[0]).toBe(`::warning::${ATTRIBUTION_OFF_WARNING}`);
 			} finally {
 				warn.mockRestore();
 			}
