@@ -1,5 +1,18 @@
 # @savvy-web/changelog
 
+## 1.0.46
+
+### Bug Fixes
+
+- Without `GITHUB_TOKEN`, the changelog now warns once that attribution is off and says why, instead of once per commit
+- Reads the token and GitHub server through silk-effects' shared `Changesets.changelogInfoFromEnv`, so every host resolves them the same way
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @savvy-web/silk-effects | dependency | updated | 14.2.1 | 15.0.0 |
+
 ## 1.0.45
 
 ### Dependencies

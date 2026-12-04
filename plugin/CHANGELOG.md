@@ -1,5 +1,11 @@
 # @savvy-web/ai-plugins
 
+## 4.8.1
+
+### Bug Fixes
+
+- The MCP launcher now starts `@savvy-web/mcp` 3.7.1, the current release, instead of 3.7.0
+
 ## 4.8.0
 
 ### Features

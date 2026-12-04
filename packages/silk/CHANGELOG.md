@@ -1,5 +1,16 @@
 # @savvy-web/silk
 
+## 5.1.16
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @savvy-web/changelog | dependency | updated | 1.0.45 | 1.0.46 |
+| @savvy-web/cli | dependency | updated | 3.9.7 | 3.9.8 |
+| @savvy-web/mcp | dependency | updated | 3.7.1 | 3.7.2 |
+| @savvy-web/silk-effects | dependency | updated | 14.2.1 | 15.0.0 |
+
 ## 5.1.15
 
 ### Dependencies
