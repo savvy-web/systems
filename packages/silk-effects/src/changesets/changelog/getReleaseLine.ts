@@ -37,7 +37,7 @@ import { Effect, Result, Schema } from "effect";
 import { resolveCommitType } from "../categories/index.js";
 import { GitHubInfoSchema } from "../schemas/github.js";
 import type { ChangesetOptions } from "../schemas/options.js";
-import { GitHubService } from "../services/github.js";
+import { GITHUB_UNCONFIGURED_OPERATION, GitHubService } from "../services/github.js";
 import { parseCommitMessage } from "../utils/commit-parser.js";
 import { parseIssueReferences } from "../utils/issue-refs.js";
 import { logWarning } from "../utils/logger.js";
@@ -201,9 +201,12 @@ export function getReleaseLine(
 					),
 				),
 				Effect.catch((error) =>
-					logWarning("Could not fetch GitHub info for commit:", changeset.commit ?? "", String(error)).pipe(
-						Effect.as(null),
-					),
+					// An unconfigured build already warned once that attribution is off.
+					error.operation === GITHUB_UNCONFIGURED_OPERATION
+						? Effect.succeed(null)
+						: logWarning("Could not fetch GitHub info for commit:", changeset.commit ?? "", String(error)).pipe(
+								Effect.as(null),
+							),
 				),
 			);
 		}

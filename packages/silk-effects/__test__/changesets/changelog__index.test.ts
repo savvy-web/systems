@@ -1,8 +1,12 @@
-import { ChangelogInfo, CommitChangelogInfo } from "@effected/github";
-import { Effect, Option } from "effect";
+import { ChangelogInfo, CommitChangelogInfo, InvalidChangelogRefError } from "@effected/github";
+import { Effect, Layer, Option } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
-import changelogFunctions, { makeChangelogFunctions } from "../../src/changesets/changelog/index.js";
+import {
+	ATTRIBUTION_OFF_WARNING,
+	changelogInfoFromEnv,
+	makeChangelogFunctions,
+} from "../../src/changesets/changelog/index.js";
 
 // The kit's ChangelogInfo double stands in for the GitHub API, so no network
 // is touched. A build without `changelogInfo` has no client at all: every
@@ -24,6 +28,8 @@ const resolving = ChangelogInfo.layerTest({
 		),
 });
 const withGitHub = makeChangelogFunctions({ changelogInfo: resolving });
+// The no-attribution build, silent so the boundary tests below print nothing.
+const changelogFunctions = makeChangelogFunctions({ logMode: "silent" });
 
 const OPTIONS = { repo: "owner/repo" };
 
@@ -143,30 +149,71 @@ describe("changelog/index (export boundary)", () => {
 			expect(typeof b.getDependencyReleaseLine).toBe("function");
 		});
 
-		it("the default export is the no-option build: a failed lookup warns plainly on stderr", async () => {
+		it("a build with no changelogInfo warns once, naming the cause, however many lookups it makes", async () => {
 			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 			try {
-				const result = await changelogFunctions.getReleaseLine(
-					{
-						id: "default-mode",
-						summary: "feat: default mode",
-						releases: [{ name: "test-pkg", type: "minor" }],
-						commit: "abc1234567890",
-					},
-					"minor",
+				const fns = makeChangelogFunctions();
+				const lines = await Promise.all(
+					["abc1234567890", "def4567890123", "0123456789abc"].map((commit, i) =>
+						fns.getReleaseLine(
+							{ id: `c${i}`, summary: `feat: change ${i}`, releases: [{ name: "test-pkg", type: "minor" }], commit },
+							"minor",
+							OPTIONS,
+						),
+					),
+				);
+				expect(lines[2]).toContain("change 2");
+				// no attribution rendered
+				expect(lines.join("")).not.toContain("/pull/");
+				expect(warn).toHaveBeenCalledTimes(1);
+				expect(warn.mock.calls[0]).toEqual([ATTRIBUTION_OFF_WARNING]);
+				expect(ATTRIBUTION_OFF_WARNING).toMatch(/changelogInfo/);
+			} finally {
+				warn.mockRestore();
+			}
+		});
+
+		it("a build with no changelogInfo does not warn when it never looks a commit up", async () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			try {
+				await makeChangelogFunctions().getReleaseLine(
+					{ id: "no-commit", summary: "fix: no commit", releases: [{ name: "test-pkg", type: "patch" }] },
+					"patch",
 					OPTIONS,
 				);
-				expect(result).toContain("default mode");
-				expect(warn).toHaveBeenCalledTimes(1);
-				expect(warn.mock.calls[0]?.[0]).toBe("Could not fetch GitHub info for commit:");
-				expect(warn.mock.calls[0]?.[0]).not.toMatch(/^::warning::/);
+				expect(warn).not.toHaveBeenCalled();
+			} finally {
+				warn.mockRestore();
+			}
+		});
+
+		it("a failed lookup on a configured build still warns per commit", async () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			try {
+				const failing = ChangelogInfo.layerTest({
+					commit: (sha) => Effect.fail(new InvalidChangelogRefError({ ref: "commit", input: sha })),
+				});
+				const fns = makeChangelogFunctions({ changelogInfo: failing });
+				for (const commit of ["abc1234567890", "def4567890123"]) {
+					const line = await fns.getReleaseLine(
+						{ id: commit, summary: "fix: lookup fails", releases: [{ name: "test-pkg", type: "patch" }], commit },
+						"patch",
+						OPTIONS,
+					);
+					expect(line).toContain("lookup fails");
+				}
+				expect(warn).toHaveBeenCalledTimes(2);
+				expect(warn.mock.calls.map((call) => call[0])).toEqual([
+					"Could not fetch GitHub info for commit:",
+					"Could not fetch GitHub info for commit:",
+				]);
 			} finally {
 				warn.mockRestore();
 			}
 		});
 
 		it("provides the requested log mode to the program", async () => {
-			// A failed GitHub lookup (no client configured) is the one path that warns: it must be
+			// The attribution-off warning is the one path an unconfigured build warns on: it must be
 			// discarded in silent mode and annotated in github mode.
 			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 			try {
@@ -193,10 +240,39 @@ describe("changelog/index (export boundary)", () => {
 					OPTIONS,
 				);
 				expect(warn).toHaveBeenCalledTimes(1);
-				expect(warn.mock.calls[0]?.[0]).toMatch(/^::warning::Could not fetch GitHub info for commit:/);
+				expect(warn.mock.calls[0]?.[0]).toBe(`::warning::${ATTRIBUTION_OFF_WARNING}`);
 			} finally {
 				warn.mockRestore();
 			}
+		});
+	});
+
+	describe("changelogInfoFromEnv", () => {
+		it("returns undefined when GITHUB_TOKEN is unset or empty", () => {
+			expect(changelogInfoFromEnv({})).toBeUndefined();
+			expect(changelogInfoFromEnv({ GITHUB_TOKEN: "" })).toBeUndefined();
+		});
+
+		it("returns a ChangelogInfo layer when GITHUB_TOKEN is set, with or without a server", () => {
+			expect(Layer.isLayer(changelogInfoFromEnv({ GITHUB_TOKEN: "ghp_x" }))).toBe(true);
+			expect(
+				Layer.isLayer(
+					changelogInfoFromEnv(
+						{ GITHUB_TOKEN: "ghp_x", GITHUB_GRAPHQL_URL: "https://ghe.example/api/graphql" },
+						{ userAgent: "test" },
+					),
+				),
+			).toBe(true);
+			expect(
+				Layer.isLayer(changelogInfoFromEnv({ GITHUB_TOKEN: "ghp_x", GITHUB_API_URL: "https://ghe.example/api/v3" })),
+			).toBe(true);
+		});
+
+		it("builds a layer that provides ChangelogInfo without touching the network", async () => {
+			const layer = changelogInfoFromEnv({ GITHUB_TOKEN: "ghp_x" });
+			if (layer === undefined) throw new Error("expected a layer");
+			const info = await Effect.runPromise(Effect.provide(Effect.service(ChangelogInfo), layer));
+			expect(typeof info.commit).toBe("function");
 		});
 	});
 });

@@ -63,11 +63,12 @@ export { ChangesetLinter } from "./api/linter.js";
 export type { TransformOptions } from "./api/transformer.js";
 export { ChangelogTransformer } from "./api/transformer.js";
 
-// === Changelog formatter entry point (Changesets API integration) ===
-// This object implements the kit's ChangelogFunctions (structurally @changesets/types') — it is the
-// value that belongs in .changeset/config.json under "changelog": ["...", opts].
-export type { MakeChangelogFunctionsOptions } from "./changelog/index.js";
-export { default as changelogFunctions, makeChangelogFunctions } from "./changelog/index.js";
+// === Changelog formatter factory (Changesets API integration) ===
+// makeChangelogFunctions builds the kit's ChangelogFunctions (structurally @changesets/types'); a host
+// default-exports the result as its .changeset/config.json "changelog" id. There is no zero-config
+// build: the host passes changelogInfo (changelogInfoFromEnv) or knowingly goes without attribution.
+export type { ChangelogInfoFromEnvOptions, MakeChangelogFunctionsOptions } from "./changelog/index.js";
+export { changelogInfoFromEnv, makeChangelogFunctions } from "./changelog/index.js";
 // The stock changesets renderer, matching @changesets/changelog-git byte for byte, so
 // consumers need not depend on it directly.
 export { vanillaChangelogFunctions } from "./changelog/vanilla.js";

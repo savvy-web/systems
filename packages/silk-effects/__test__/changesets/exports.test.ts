@@ -81,11 +81,12 @@ describe("Changesets namespace (src/changesets/index.ts)", () => {
 		expect(mod.VersionOrEmptySchema).toBeDefined();
 	});
 
-	it("exports changelog formatter entry point", async () => {
+	it("exports the changelog factory and its env helper, and no zero-config build", async () => {
 		const mod = await import("../../src/changesets/index.js");
-		expect(mod.changelogFunctions).toBeDefined();
-		expect(typeof mod.changelogFunctions.getReleaseLine).toBe("function");
-		expect(typeof mod.changelogFunctions.getDependencyReleaseLine).toBe("function");
+		expect(typeof mod.makeChangelogFunctions).toBe("function");
+		expect(typeof mod.changelogInfoFromEnv).toBe("function");
+		// Removed (#947): a no-attribution build a host could export by mistake.
+		expect("changelogFunctions" in mod).toBe(false);
 	});
 
 	it("exports markdownlint rules array", async () => {

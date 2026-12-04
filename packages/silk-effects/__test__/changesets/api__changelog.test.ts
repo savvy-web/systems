@@ -1,3 +1,4 @@
+import { ChangelogInfo } from "@effected/github";
 import { describe, expect, it, vi } from "vitest";
 
 import { Changelog } from "../../src/changesets/api/changelog.js";
@@ -10,7 +11,6 @@ const { getReleaseLine, getDependencyReleaseLine, makeChangelogFunctions } = vi.
 });
 
 vi.mock("../../src/changesets/changelog/index.js", () => ({
-	default: { getReleaseLine, getDependencyReleaseLine },
 	makeChangelogFunctions,
 }));
 
@@ -36,7 +36,7 @@ describe("Changelog", () => {
 		expect(getDependencyReleaseLine).toHaveBeenCalledWith([], [], { repo: "owner/repo" });
 	});
 
-	it("omitting logMode builds the functions with no options (the stderr default)", async () => {
+	it("omitting the functions options builds with none (stderr, no attribution)", async () => {
 		makeChangelogFunctions.mockClear();
 		await Changelog.formatReleaseLine(changeset, "minor", { repo: "owner/repo" });
 		await Changelog.formatDependencyReleaseLine([], [], { repo: "owner/repo" });
@@ -45,11 +45,12 @@ describe("Changelog", () => {
 		expect(makeChangelogFunctions).toHaveBeenNthCalledWith(2, {});
 	});
 
-	it("routes an explicit logMode into makeChangelogFunctions on both statics", async () => {
+	it("routes the functions options (logMode and changelogInfo) into makeChangelogFunctions on both statics", async () => {
 		makeChangelogFunctions.mockClear();
-		await Changelog.formatReleaseLine(changeset, "minor", { repo: "owner/repo" }, "github");
-		await Changelog.formatDependencyReleaseLine([], [], { repo: "owner/repo" }, "silent");
-		expect(makeChangelogFunctions).toHaveBeenNthCalledWith(1, { logMode: "github" });
+		const changelogInfo = ChangelogInfo.layerTest();
+		await Changelog.formatReleaseLine(changeset, "minor", { repo: "owner/repo" }, { logMode: "github", changelogInfo });
+		await Changelog.formatDependencyReleaseLine([], [], { repo: "owner/repo" }, { logMode: "silent" });
+		expect(makeChangelogFunctions).toHaveBeenNthCalledWith(1, { logMode: "github", changelogInfo });
 		expect(makeChangelogFunctions).toHaveBeenNthCalledWith(2, { logMode: "silent" });
 	});
 });
