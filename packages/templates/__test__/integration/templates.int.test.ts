@@ -1,3 +1,7 @@
+/**
+ * @module-tag int
+ */
+
 import { describe, expect, it } from "vitest";
 import {
 	createBiome,

@@ -22,6 +22,8 @@
  * covers a `from`-reuse target (a custom key reusing `npm`'s group bytes under a
  * custom registry); `private-target-built-private` covers the private-build
  * filter dropping a target whose bound group's `package.json` is `private: true`.
+ *
+ * @module-tag int
  */
 
 import { fileURLToPath } from "node:url";

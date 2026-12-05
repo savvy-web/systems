@@ -3,6 +3,8 @@
  * `@effected/cli-kit/testing`'s `CliTest`: the `--version` line, the usage-error
  * exit code and where help goes are what `CliRuntime.main` owns, and none is
  * visible from a handler test.
+ *
+ * @module-tag e2e
  */
 
 import { createRequire } from "node:module";

@@ -21,6 +21,8 @@
  * - `savvy changeset check` passes on the fixture;
  * - markdownlint (the pre-commit custom-rule path) passes on the emitted file;
  * - no `devDependency` rows are present.
+ *
+ * @module-tag e2e
  */
 
 import { execFileSync } from "node:child_process";

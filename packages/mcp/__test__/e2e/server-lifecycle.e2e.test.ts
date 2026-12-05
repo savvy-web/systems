@@ -4,6 +4,8 @@
  * **stderr is empty** across a full handshake — the only thing that catches a
  * logger writing to stdout or a startup warning — and a clean stdin close
  * exits **0**, not 130 (`McpStdio.teardown`).
+ *
+ * @module-tag e2e
  */
 
 import { createRequire } from "node:module";

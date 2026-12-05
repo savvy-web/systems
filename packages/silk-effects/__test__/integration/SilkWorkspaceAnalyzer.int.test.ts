@@ -1,3 +1,7 @@
+/**
+ * @module-tag int
+ */
+
 import { resolve } from "node:path";
 import { NodeFileSystem, NodePath } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";

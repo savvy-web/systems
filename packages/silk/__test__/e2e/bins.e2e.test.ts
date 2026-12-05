@@ -13,6 +13,8 @@
  *
  * The packed-install half (the same bins reached via `node_modules/.bin` of a
  * scratch project outside the workspace) lives in `@e2e/silk`.
+ *
+ * @module-tag e2e
  */
 
 import { createRequire } from "node:module";

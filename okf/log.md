@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-05
+
+* Updated e2e
+
 ## 2026-12-03
 
 * Updated Build every package with the kit's effected package build, linked to source

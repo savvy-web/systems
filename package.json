@@ -24,7 +24,7 @@
 		"catalog:sync": "pnpm --filter '@savvy-web/pnpm-plugin-silk' run catalog:sync",
 		"check": "savvy check",
 		"ci:build": "CI=\"true\" turbo run build --log-order=grouped --output-logs=full --log-prefix=none",
-		"ci:test": "CI=\"true\" vitest run",
+		"ci:test": "CI=\"true\" vitest run --coverage",
 		"ci:version": "savvy changeset version && pnpm --filter @savvy-web/ai-plugins run build && biome format --write .",
 		"claude": "NODE_OPTIONS= claude --plugin-dir=plugin/builds/claude",
 		"dev:mcp": "turbo run inspect --filter=@savvy-web/mcp",

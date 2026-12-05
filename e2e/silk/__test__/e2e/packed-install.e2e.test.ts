@@ -30,6 +30,8 @@
  * what a user typing the bin name gets (`runBin`, with `binProvenance`
  * recording who owns the slot) and the carrier's own shim
  * (`runCarrierBin` / `carrierCommand`), which must name silk everywhere.
+ *
+ * @module-tag e2e
  */
 
 import { readFileSync } from "node:fs";

@@ -8,7 +8,7 @@ resource: ../../e2e
 tags: [testing]
 generated:
   by: okfit/claude-code
-  at: 2026-12-01T07:45:44Z
+  at: 2026-12-05T00:14:40Z
 sources:
   - id: e2e-silk
     resource: ../../e2e/silk/__test__/e2e
@@ -20,11 +20,13 @@ sources:
     resource: ../../packages/silk/__test__/e2e/bins.e2e.test.ts
   - id: vitest-setup
     resource: ../../vitest.setup.ts
+  - id: vitest-config
+    resource: ../../vitest.config.ts
   - id: regen-catalog
     resource: ../../packages/cli/__test__/e2e/regen-catalog.e2e.test.ts
 x-okfit-integrity:
   generated:
-    body: 6e16e676ace2e585
+    body: b7bf5615fb680756
 ---
 
 # e2e
@@ -87,10 +89,21 @@ unit test in silk (see [`interfaces/layers-json.md`](../interfaces/layers-json.m
 - **In-package suites reach the artifact BY PATH, never by bare
   self-import.** Inside its own package a bare `@savvy-web/<pkg>` import
   self-references the source manifest's `exports`, which point at `src/`.
-- **Every e2e test runs in the normal `pnpm test` gate** via
-  `AgentPlugin.discover()` — no separate project definition, no separate
-  CI job. The root `vitest.config.ts` gives the `@e2e/*` project
-  `fileParallelism: false` and excludes `**/dist/**` from coverage.
+- **Every e2e test runs in the normal `pnpm test` gate**, with no
+  separate CI job, but nothing is discovered: the root `vitest.config.ts`
+  lists one project per workspace package that has tests through a local
+  `project(name, dir, test?)` helper (include
+  `<dir>/__test__/**/*.{test,spec}.*`, exclude `configDefaults.exclude`
+  plus `<dir>/__test__/{fixtures,snapshots,utils}/**`). `@e2e/silk` is one
+  of those entries, with `fileParallelism: false`; a new `e2e/*` package
+  needs its own entry there or its tests never run. Coverage excludes
+  `**/dist/**`.[^vitest-config]
+- **The e2e tag comes from the file, not its name.** Tags are
+  `AgentPlugin.TAGS` (`unit`, `int`, `e2e`), and each `*.e2e.test.ts`
+  declares `@module-tag e2e` in its top comment (each `*.int.test.ts`
+  `@module-tag int`). A new e2e file without that line is run as an
+  untagged test: Vitest's 5 s default timeout and no CI
+  retries.[^vitest-config]
 - **Fixtures are test data, never workspace members.** They live under
   `packages/<pkg>/__test__/e2e/fixtures/<name>/`; each fixture that
   triggers resolution owns its own `pnpm-workspace.yaml`; no `packages:`
@@ -112,4 +125,5 @@ unit test in silk (see [`interfaces/layers-json.md`](../interfaces/layers-json.m
 [^mcp-e2e]: `packages/mcp/__test__/e2e/server-lifecycle.e2e.test.ts`
 [^silk-bins-e2e]: `packages/silk/__test__/e2e/bins.e2e.test.ts`
 [^vitest-setup]: `vitest.setup.ts`
+[^vitest-config]: `vitest.config.ts`
 [^regen-catalog]: `packages/cli/__test__/e2e/regen-catalog.e2e.test.ts`

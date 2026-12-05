@@ -1,3 +1,7 @@
+/**
+ * @module-tag int
+ */
+
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
