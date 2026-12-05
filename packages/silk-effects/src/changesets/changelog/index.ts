@@ -56,6 +56,7 @@
 
 import { ChangelogInfo, GitHubClient } from "@effected/github";
 import { Effect, Layer, ManagedRuntime, Redacted } from "effect";
+import { FetchHttpClient } from "effect/http";
 
 import { GitHubApiError } from "../errors.js";
 import { validateChangesetOptions } from "../schemas/options.js";
@@ -174,7 +175,7 @@ export function changelogInfoFromEnv(
 				token: Redacted.make(token),
 				...(options.userAgent === undefined ? {} : { userAgent: options.userAgent }),
 				...(baseUrl === undefined ? {} : { baseUrl }),
-			}),
+			}).pipe(Layer.provide(FetchHttpClient.layer)),
 		),
 	);
 }

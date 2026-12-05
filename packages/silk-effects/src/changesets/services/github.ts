@@ -92,6 +92,7 @@ export interface GitHubServiceShape {
  * const live = GitHubService.layer.pipe(
  *   Layer.provide(ChangelogInfo.layer),
  *   Layer.provide(GitHubClient.layerFromToken({ token: Redacted.make(token) })),
+ *   Layer.provide(FetchHttpClient.layer),
  * );
  * Effect.runPromise(program.pipe(Effect.provide(live)));
  * ```
