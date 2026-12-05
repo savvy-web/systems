@@ -341,12 +341,12 @@ export class ReposManager extends Context.Service<ReposManager, ReposManagerShap
 			 * Fetches `commit` shallow from the vendored repo's own `origin` when
 			 * its object store lacks it — a pulled repin routinely records a
 			 * commit the depth-1 clone has never seen, and neither `checkout` nor
-			 * `reset --hard` can reach a missing object. The `^{commit}` peel is
-			 * load-bearing: a bare full sha passes `rev-parse --verify` whether or
-			 * not the object exists. Git reports a missing object as an
-			 * unclassified failure (`GitCommandError`), so both ref-shaped
-			 * failures read as "absent"; a wrongly-absent answer only costs a
-			 * fetch, and the caller's checkout or reset is the real verification.
+			 * `reset --hard` can reach a missing object. `Git.objectInfo` answers
+			 * presence directly (`Option.none()` for a missing object, never a
+			 * failure); the `^{commit}` peel makes it "present AND a commit". Any
+			 * other git failure still reads as "absent": a wrongly-absent answer
+			 * only costs a fetch, and the caller's checkout or reset is the real
+			 * verification.
 			 *
 			 * Fetching through the repo's own remote rather than `git submodule
 			 * update` keeps this working for a populated repo with no
@@ -354,10 +354,10 @@ export class ReposManager extends Context.Service<ReposManager, ReposManagerShap
 			 */
 			const ensureCommit = (repoPath: string, commit: string): Effect.Effect<void, GitSubmoduleError> =>
 				Effect.gen(function* () {
-					const present = yield* git.revParse(repoPath, `${commit}^{commit}`).pipe(
-						Effect.as(true),
-						Effect.catchTag(["UnknownRefError", "GitCommandError"], () => Effect.succeed(false)),
-						Effect.mapError(asSubmoduleError(`git rev-parse --verify ${commit}^{commit}`, repoPath)),
+					const present = yield* git.objectInfo(repoPath, `${commit}^{commit}`).pipe(
+						Effect.map(Option.isSome),
+						Effect.catchTag("GitCommandError", () => Effect.succeed(false)),
+						Effect.mapError(asSubmoduleError(`git cat-file --batch-check ${commit}^{commit}`, repoPath)),
 					);
 					if (!present) {
 						yield* git
