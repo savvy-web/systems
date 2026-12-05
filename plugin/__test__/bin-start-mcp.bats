@@ -265,10 +265,16 @@ STUB
 	done
 }
 
-@test "the fallback pins @savvy-web/mcp to the version in packages/mcp/package.json" {
+# The pin may trail packages/mcp/package.json: the release PR bumps mcp without
+# running the plugin build, and the next local build restamps it (#940). A
+# trailing pin names a published release, so it is safe. A pin AHEAD of the
+# manifest names a release that does not exist, so that is what fails here.
+@test "the fallback pins @savvy-web/mcp to a released version, never ahead of packages/mcp/package.json" {
 	[ -n "$MCP_VERSION" ]
 	[ "$MCP_VERSION" != "0.0.0" ]
-	[ "$MCP_VERSION" = "$(jq -r .version "$PLUGIN_DIR/../packages/mcp/package.json")" ]
+	local manifest
+	manifest=$(jq -r .version "$PLUGIN_DIR/../packages/mcp/package.json")
+	[ "$(printf '%s\n%s\n' "$MCP_VERSION" "$manifest" | sort -V | tail -n1)" = "$manifest" ]
 	# Both builds carry the same stamp.
 	grep -qx "SAVVY_MCP_VERSION=\"${MCP_VERSION}\"" "$PLUGIN_DIR/builds/claude/bin/start-mcp.sh"
 	grep -qx "SAVVY_MCP_VERSION=\"${MCP_VERSION}\"" "$PLUGIN_DIR/builds/copilot/bin/start-mcp.sh"

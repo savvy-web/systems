@@ -49,10 +49,10 @@ sources:
     resource: ../../plugin/__test__/session-start-orientation.bats
 generated:
   by: okfit/claude-code
-  at: 2026-12-02T17:45:43Z
+  at: 2026-12-05T18:32:36Z
 x-okfit-integrity:
   generated:
-    body: 1c300dcc22a655c4
+    body: de7cb3d1c878a0f4
 ---
 
 # silk-plugin
@@ -94,7 +94,7 @@ The two agents (`changeset-manager`, `turborepo`) each carry a curated tool allo
 
 The `pr-body` skill's drift test lives here too: `plugin/__test__/pr-body-skill-sync.test.ts` imports `PrBody` from `@savvy-web/silk-core` (a `workspace:*` devDependency) and fails when a skill's marker literals drift from `PrBody.Markers`. Vitest discovers `plugin/` as a project like any package.[^manifest]
 
-**Release.** `@savvy-web/ai-plugins` versions independently ([ai-plugins-versions-independently](../decisions/ai-plugins-versions-independently.md)), through its own changesets (`privatePackages.version` is on), not in lockstep with `@savvy-web/silk`. Its `.changeset/config.json` entry bumps `plugin/builds/claude/.claude-plugin/plugin.json` and `plugin/builds/copilot/plugin.json` through `versionFiles` beside its own `package.json`, and links `.github/workflows/hook-tests.yml` and `.github/plugin/**` to it through `additionalScopes`; a change under `plugin/` belongs to it as a workspace directory. Never hand-bump any of these manifests. silk has no entry there, so a silk release touches no plugin manifest.[^changeset-config] The root `ci:version` script runs `pnpm --filter @savvy-web/ai-plugins run build` after `savvy changeset version`, so the release PR that bumps `@savvy-web/mcp` also restamps the launcher's pinned version and rebuilds both trees. Two marketplaces list the plugin: `.claude-plugin/marketplace.json` (Claude Code, `source.path` `plugin/builds/claude`, a `git-subdir` source pinned to a commit sha)[^claude-marketplace] and `.github/plugin/marketplace.json` (Copilot; see [copilot-plugin-marketplace](../interfaces/copilot-plugin-marketplace.md)). `.github/workflows/repin-plugins.yml` advances either one's pinned sha through `spencerbeggs/ai-plugin-marketplace-manager@v2`, choosing the file with its `marketplace: claude-code | copilot` input.
+**Release.** `@savvy-web/ai-plugins` versions independently ([ai-plugins-versions-independently](../decisions/ai-plugins-versions-independently.md)), through its own changesets (`privatePackages.version` is on), not in lockstep with `@savvy-web/silk`. Its `.changeset/config.json` entry bumps `plugin/builds/claude/.claude-plugin/plugin.json` and `plugin/builds/copilot/plugin.json` through `versionFiles` beside its own `package.json`, and links `.github/workflows/hook-tests.yml` and `.github/plugin/**` to it through `additionalScopes`; a change under `plugin/` belongs to it as a workspace directory. Never hand-bump any of these manifests. silk has no entry there, so a silk release touches no plugin manifest.[^changeset-config] The bot that writes the `changeset-release/main` PR runs `changeset version` only, not the root `ci:version` script or the plugin build, so after a release that bumps `@savvy-web/mcp` the `SAVVY_MCP_VERSION` pin in `start-mcp.sh` and both builds trails `packages/mcp/package.json` by one release until the next local `pnpm build` restamps it. That is accepted, since a trailing pin names a published release: `__test__/bin-start-mcp.bats` asserts only that the pin is a real version, not ahead of `packages/mcp/package.json`, and identical in both builds, and `build:check` failing locally on a behind stamp is the prompt to restamp. Two marketplaces list the plugin: `.claude-plugin/marketplace.json` (Claude Code, `source.path` `plugin/builds/claude`, a `git-subdir` source pinned to a commit sha)[^claude-marketplace] and `.github/plugin/marketplace.json` (Copilot; see [copilot-plugin-marketplace](../interfaces/copilot-plugin-marketplace.md)). `.github/workflows/repin-plugins.yml` advances either one's pinned sha through `spencerbeggs/ai-plugin-marketplace-manager@v2`, choosing the file with its `marketplace: claude-code | copilot` input.
 
 ## Hosts
 

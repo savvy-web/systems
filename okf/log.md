@@ -3,6 +3,7 @@
 ## 2026-12-05
 
 * Updated e2e
+* Updated silk-plugin
 
 ## 2026-12-03
 
