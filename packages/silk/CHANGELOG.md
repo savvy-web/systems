@@ -1,5 +1,33 @@
 # @savvy-web/silk
 
+## 5.1.18
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/changesets | dependency | updated | 0.15.0 | 0.16.0 |
+| @effected/commands | dependency | updated | 0.25.0 | 0.26.0 |
+| @effected/git | dependency | updated | 0.42.0 | 0.43.0 |
+| @effected/markdown | dependency | updated | 0.37.0 | 0.38.0 |
+| @effected/markdown-lint | dependency | updated | 0.5.0 | 0.5.1 |
+| @effected/npm | dependency | updated | 0.37.1 | 0.37.2 |
+| @effected/templates | dependency | updated | 0.23.1 | 0.23.2 |
+| @effected/workspaces | dependency | updated | 0.51.1 | 0.51.2 |
+| @effected/yaml | dependency | updated | 0.33.0 | 0.34.0 |
+| @savvy-web/changelog | dependency | updated | 1.0.47 | 1.0.48 |
+| @savvy-web/cli | dependency | updated | 3.9.9 | 3.9.10 |
+| @savvy-web/mcp | dependency | updated | 3.7.3 | 3.7.4 |
+| @savvy-web/silk-effects | dependency | updated | 15.0.1 | 15.0.2 |
+
+[#955][#955]
+
+### Thanks
+
+Thanks to [@savvy-web-bot](https://github.com/apps/savvy-web-bot) for their contributions!
+
+[#955]: https://github.com/savvy-web/systems/pull/955
+
 ## 5.1.17
 
 ### Dependencies
