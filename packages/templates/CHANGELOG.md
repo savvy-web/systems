@@ -1,5 +1,22 @@
 # @savvy-web/templates
 
+## 2.0.10
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/package-json | dependency | updated | ^0.35.1 | ^0.35.2 |
+| @effected/yaml | dependency | updated | ^0.33.0 | ^0.34.0 |
+
+[#955][#955]
+
+### Thanks
+
+Thanks to [@savvy-web-bot](https://github.com/apps/savvy-web-bot) for their contributions!
+
+[#955]: https://github.com/savvy-web/systems/pull/955
+
 ## 2.0.9
 
 ### Dependencies
