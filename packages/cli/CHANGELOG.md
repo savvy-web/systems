@@ -1,5 +1,24 @@
 # @savvy-web/cli
 
+## 3.9.11
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effect/platform-node | dependency | updated | 4.2.0 | 4.2.1 |
+| @effected/cli-kit | dependency | updated | 0.39.0 | 0.39.1 |
+| @effected/kit | dependency | updated | 0.20.0 | 0.21.0 |
+| effect | dependency | updated | 4.2.0 | 4.2.1 |
+
+[#959][#959]
+
+### Thanks
+
+Thanks to [@savvy-web-bot](https://github.com/apps/savvy-web-bot) for their contributions!
+
+[#959]: https://github.com/savvy-web/systems/pull/959
+
 ## 3.9.10
 
 ### Dependencies

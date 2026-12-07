@@ -1,5 +1,25 @@
 # @savvy-web/silk
 
+## 5.1.19
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effect/platform-node | dependency | updated | 4.2.0 | 4.2.1 |
+| @savvy-web/changelog | dependency | updated | 1.0.48 | 1.0.49 |
+| @savvy-web/cli | dependency | updated | 3.9.10 | 3.9.11 |
+| @savvy-web/mcp | dependency | updated | 3.7.4 | 3.7.5 |
+| effect | dependency | updated | 4.2.0 | 4.2.1 |
+
+[#959][#959]
+
+### Thanks
+
+Thanks to [@savvy-web-bot](https://github.com/apps/savvy-web-bot) for their contributions!
+
+[#959]: https://github.com/savvy-web/systems/pull/959
+
 ## 5.1.18
 
 ### Dependencies
