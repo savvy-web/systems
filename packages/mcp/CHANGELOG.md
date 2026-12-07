@@ -1,5 +1,24 @@
 # @savvy-web/mcp
 
+## 3.7.5
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effect/platform-node | dependency | updated | 4.2.0 | 4.2.1 |
+| @effected/kit | dependency | updated | 0.20.0 | 0.21.0 |
+| @effected/mcp-kit | dependency | updated | 0.21.0 | 0.22.0 |
+| effect | dependency | updated | 4.2.0 | 4.2.1 |
+
+[#959][#959]
+
+### Thanks
+
+Thanks to [@savvy-web-bot](https://github.com/apps/savvy-web-bot) for their contributions!
+
+[#959]: https://github.com/savvy-web/systems/pull/959
+
 ## 3.7.4
 
 ### Dependencies

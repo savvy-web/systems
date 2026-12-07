@@ -1,6 +1,6 @@
 {
 	"name": "@savvy-web/changelog",
-	"version": "1.0.48",
+	"version": "1.0.49",
 	"private": true,
 	"description": "The Silk Suite changesets changelog generator as a standalone package",
 	"homepage": "https://github.com/savvy-web/systems/tree/main/packages/changelog",
