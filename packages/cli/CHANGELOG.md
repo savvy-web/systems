@@ -1,5 +1,28 @@
 # @savvy-web/cli
 
+## 3.9.12
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/changesets | dependency | updated | 0.16.0 | 0.17.0 |
+| @effected/cli-kit | dependency | updated | 0.39.1 | 0.40.0 |
+| @effected/git | dependency | updated | 0.43.0 | 0.44.0 |
+| @effected/kit | dependency | updated | 0.21.0 | 0.22.0 |
+| @effected/npm | dependency | updated | 0.37.2 | 0.38.0 |
+| @effected/templates | dependency | updated | 0.23.2 | 0.24.0 |
+| @effected/workspaces | dependency | updated | 0.51.2 | 0.52.0 |
+| @savvy-web/silk-effects | dependency | updated | 15.0.2 | 15.0.3 |
+
+[#963][#963]
+
+### Thanks
+
+Thanks to [@spencerbeggs](https://github.com/spencerbeggs) for their contributions!
+
+[#963]: https://github.com/savvy-web/systems/pull/963
+
 ## 3.9.11
 
 ### Dependencies
