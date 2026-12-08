@@ -4237,6 +4237,26 @@ describe("ReposManager.deregister — real git", REAL_GIT_TIMEOUT, () => {
 			}),
 	);
 
+	it.effect("fails typed when .gitmodules exists but cannot be read, never treating it as absent", () =>
+		Effect.gen(function* () {
+			const host = makeHost();
+			// A directory in .gitmodules' place: the read fails with a reason
+			// other than NotFound, which must not read as "no sections".
+			mkdirSync(join(host, ".gitmodules"));
+			git(host, "config", "submodule..repos/old.url", "https://example.com/old.git");
+
+			const managerLayer = makeManagerLayer(Effect.succeed({ repos: {} } as ReposManifestFile));
+			const error = yield* Effect.gen(function* () {
+				const manager = yield* ReposManager;
+				return yield* manager.deregister(host, ".repos/old");
+			}).pipe(Effect.provide(managerLayer), Effect.flip) as Effect.Effect<ReposConfigError | GitSubmoduleError>;
+
+			expect(error).toMatchObject({ _tag: "GitSubmoduleError", command: "read .gitmodules" });
+			// Nothing was deregistered on the strength of a failed read.
+			expect(git(host, "config", "--get", "submodule..repos/old.url").trim()).toBe("https://example.com/old.git");
+		}),
+	);
+
 	it.effect(
 		"refuses a section a manifest entry claims by path, naming the re-vendor remedy rather than a transition",
 		() =>

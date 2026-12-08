@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import { AtomicFile } from "@effected/files";
 import { Gitmodules } from "@effected/git";
 import { ToolOutputSchema } from "@effected/mcp-kit";
 import type { WorkspaceRootNotFoundError } from "@effected/workspaces";
@@ -106,7 +107,6 @@ export const reposInspect = (
 				return { mode: "drift", report } as ReposInspectResultType;
 			}
 			case "gitmodules": {
-				const fs = yield* FileSystem.FileSystem;
 				const path = yield* Path.Path;
 				const gitmodulesPath = path.join(root, ".gitmodules");
 				// Absence is empty submodule state, not a failure — a workspace with
@@ -115,18 +115,14 @@ export const reposInspect = (
 				// (drift.ts): a permission-denied stat or any other read failure is a
 				// real problem and must propagate typed, not collapse into an empty
 				// report via `Effect.option`.
-				const text = yield* fs.readFileString(gitmodulesPath).pipe(
-					Effect.map(Option.some),
-					Effect.catchTag("PlatformError", (error) =>
-						error.reason._tag === "NotFound"
-							? Effect.succeed(Option.none<string>())
-							: Effect.fail(
-									new Repos.GitSubmoduleError({
-										command: "read .gitmodules",
-										cwd: gitmodulesPath,
-										reason: error.message,
-									}),
-								),
+				const text = yield* AtomicFile.readFileStringOption(gitmodulesPath).pipe(
+					Effect.mapError(
+						(error) =>
+							new Repos.GitSubmoduleError({
+								command: "read .gitmodules",
+								cwd: gitmodulesPath,
+								reason: error.message,
+							}),
 					),
 				);
 				if (Option.isNone(text)) {

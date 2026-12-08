@@ -1,3 +1,4 @@
+import { AtomicFile } from "@effected/files";
 import type { GitmodulesEntry } from "@effected/git";
 import { Git, GitConfig, GitRemote, Gitmodules, LsRemoteEntry } from "@effected/git";
 import { Clock, Context, Data, Effect, Exit, FileSystem, Layer, Option, Path, Result, Schema } from "effect";
@@ -1842,13 +1843,9 @@ export class ReposManager extends Context.Service<ReposManager, ReposManagerShap
 					// a real I/O problem, and an unparsable `.gitmodules` refuses
 					// rather than guesses.
 					const gitmodulesPath = path.join(root, ".gitmodules");
-					const gitmodulesText = yield* fs.readFileString(gitmodulesPath).pipe(
-						Effect.map(Option.some),
-						Effect.catchTag("PlatformError", (error) =>
-							error.reason._tag === "NotFound"
-								? Effect.succeed(Option.none<string>())
-								: Effect.fail(asSubmoduleError("read .gitmodules", gitmodulesPath)(error)),
-						),
+					const gitmodulesText = yield* AtomicFile.readFileStringOption(gitmodulesPath).pipe(
+						Effect.provideService(FileSystem.FileSystem, fs),
+						Effect.mapError(asSubmoduleError("read .gitmodules", gitmodulesPath)),
 					);
 					if (Option.isSome(gitmodulesText)) {
 						const parsedGitmodules = yield* Gitmodules.parse(gitmodulesText.value).pipe(
