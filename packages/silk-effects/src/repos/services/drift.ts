@@ -1,3 +1,4 @@
+import { AtomicFile } from "@effected/files";
 import type { GitmodulesEntry } from "@effected/git";
 import { Git, Gitmodules } from "@effected/git";
 import { Context, Effect, FileSystem, Layer, Option, Path, Result } from "effect";
@@ -359,13 +360,9 @@ export class ReposDrift extends Context.Service<ReposDrift, ReposDriftShape>()("
 						// "every manifest entry is unregistered." Any other failure
 						// propagates as `GitSubmoduleError`, the same classification
 						// `ReposManager` uses for its own `.gitmodules` reads.
-						const gitmodulesText = yield* fs.readFileString(gitmodulesPath).pipe(
-							Effect.map(Option.some),
-							Effect.catchTag("PlatformError", (error) =>
-								error.reason._tag === "NotFound"
-									? Effect.succeed(Option.none<string>())
-									: Effect.fail(asSubmoduleError("read .gitmodules", gitmodulesPath)(error)),
-							),
+						const gitmodulesText = yield* AtomicFile.readFileStringOption(gitmodulesPath).pipe(
+							Effect.provideService(FileSystem.FileSystem, fs),
+							Effect.mapError(asSubmoduleError("read .gitmodules", gitmodulesPath)),
 						);
 
 						// No `.gitmodules` at all: every manifest entry is unregistered —

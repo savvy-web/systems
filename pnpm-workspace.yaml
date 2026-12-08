@@ -35,9 +35,9 @@ catalogs:
     markdownlint-cli2-formatter-codequality: ^0.0.8
     turbo: ^2.11.13
 configDependencies:
-  "@effected/pnpm-plugin-effected": 0.29.6
-  "@okfit/pnpm-plugin-okfit": 0.1.7
-  "@vitest-agent/pnpm-plugin-vitest-agent": 1.0.2
+  "@effected/pnpm-plugin-effected": 0.29.7
+  "@okfit/pnpm-plugin-okfit": 0.1.9
+  "@vitest-agent/pnpm-plugin-vitest-agent": 1.0.4
 includeWorkspaceRoot: true
 linkWorkspacePackages: deep
 loglevel: info

@@ -32,11 +32,12 @@
  */
 
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { AtomicFile } from "@effected/files";
 import { GlobPattern, GlobPatternOptions } from "@effected/glob";
 import { compileAndExpand } from "@effected/walker";
 import type { WorkspaceDiscoveryShape } from "@effected/workspaces";
 import { WorkspaceDiscovery } from "@effected/workspaces";
-import { Context, Effect, FileSystem, Layer, Path, Result, Schema } from "effect";
+import { Context, Effect, FileSystem, Layer, Option, Path, Result, Schema } from "effect";
 import { MARKDOWNLINT_CONFIG_PATH } from "../../lint/cli/sections.js";
 import type { ChangesetConfigReaderShape } from "../../services/ChangesetConfigReader.js";
 import { ChangesetConfigReader } from "../../services/ChangesetConfigReader.js";
@@ -438,21 +439,23 @@ function readRawPackageJson(
 	pkgDir: string,
 ): Effect.Effect<RawPackageJson | null, ConfigurationError> {
 	const pkgJsonPath = join(pkgDir, "package.json");
-	return fs.readFileString(pkgJsonPath).pipe(
-		Effect.flatMap((content) => Effect.try(() => JSON.parse(content) as RawPackageJson)),
-		Effect.catch((err) => {
-			// v4's FileSystem surfaces a missing file as a PlatformError wrapping a
-			// SystemError whose `_tag` is "NotFound". Treat only that as skippable.
-			if ((err as { reason?: { _tag?: unknown } }).reason?._tag === "NotFound") {
-				return Effect.succeed<RawPackageJson | null>(null);
-			}
-			return Effect.fail(
+	// Only a `NotFound` read is skippable; the kit's `readFileStringOption`
+	// folds exactly that into `none` and fails every other read unchanged.
+	return AtomicFile.readFileStringOption(pkgJsonPath).pipe(
+		Effect.provideService(FileSystem.FileSystem, fs),
+		Effect.flatMap(
+			Option.match({
+				onNone: () => Effect.succeed<RawPackageJson | null>(null),
+				onSome: (content) => Effect.try(() => JSON.parse(content) as RawPackageJson),
+			}),
+		),
+		Effect.mapError(
+			(err) =>
 				new ConfigurationError({
 					field: "workspace",
 					reason: `Failed to read or parse ${pkgJsonPath}: ${err instanceof Error ? err.message : String(err)}`,
 				}),
-			);
-		}),
+		),
 	);
 }
 
