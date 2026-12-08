@@ -1,5 +1,22 @@
 # @savvy-web/silk-core
 
+## 0.7.5
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/templates | peerDependency | updated | ^0.23.0 | ^0.24.0 |
+| @effected/workspaces | peerDependency | updated | ^0.51.0 | ^0.52.0 |
+
+[#963][#963]
+
+### Thanks
+
+Thanks to [@spencerbeggs](https://github.com/spencerbeggs) for their contributions!
+
+[#963]: https://github.com/savvy-web/systems/pull/963
+
 ## 0.7.4
 
 ### Dependencies
