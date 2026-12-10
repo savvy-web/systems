@@ -251,8 +251,11 @@ const WRITE_LANE_TIMEOUT = "125 seconds";
 /**
  * Re-scope a resolved Biome command to the request's `cwd` (a local
  * resolution is scoped to the server's root by its `ExecContext`; paths are
- * relative to `cwd`) and kill it with `SIGKILL` on timeout — core's default
- * `SIGTERM` with no `forceKillAfter` would wait on a child that ignores it.
+ * relative to `cwd`) and kill it with `SIGKILL` on timeout. `Run`'s own
+ * five-second grace would escalate a `SIGTERM` too, but the run could then
+ * fail as late as {@link BIOME_TIMEOUT} plus the grace, at the edge of
+ * {@link WRITE_LANE_TIMEOUT}; an immediate `SIGKILL` keeps the typed timeout
+ * inside the lane backstop.
  */
 const scoped = (command: ChildProcess.Command, cwd: string): ChildProcess.Command =>
 	command._tag === "StandardCommand"
