@@ -1,5 +1,25 @@
 # @savvy-web/mcp
 
+## 3.7.7
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/changesets | dependency | updated | 0.17.0 | 0.17.2 |
+| @effected/git | dependency | updated | 0.44.0 | 0.45.0 |
+| @effected/npm | dependency | updated | 0.38.0 | 0.38.1 |
+| @effected/workspaces | dependency | updated | 0.52.0 | 0.52.2 |
+| @savvy-web/silk-effects | dependency | updated | 15.0.3 | 15.0.4 |
+
+[#968][#968]
+
+### Thanks
+
+Thanks to [@spencerbeggs](https://github.com/spencerbeggs) for their contributions!
+
+[#968]: https://github.com/savvy-web/systems/pull/968
+
 ## 3.7.6
 
 ### Refactoring
