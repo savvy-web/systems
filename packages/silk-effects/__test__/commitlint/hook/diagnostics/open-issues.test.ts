@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import { ScriptedSpawner } from "@effected/commands";
-import { Git, NotARepositoryError } from "@effected/git";
+import { Git } from "@effected/git";
 import { Effect } from "effect";
 import { writeCache } from "../../../../src/commitlint/hook/diagnostics/cache.js";
 import {
@@ -65,7 +65,7 @@ describe("resolveIssuesCachePath", () => {
 		Effect.gen(function* () {
 			const out = yield* resolveIssuesCachePath({ cwd: "/loose/dir", projectDir: "" });
 			expect(out).toBe("/loose/dir/.claude/cache/issues.json");
-		}).pipe(Effect.provide(Git.layerTest({ repoRoot: (cwd) => Effect.fail(new NotARepositoryError({ cwd })) }))),
+		}).pipe(Effect.provide(Git.layerNotARepository())),
 	);
 });
 
