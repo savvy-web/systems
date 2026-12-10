@@ -1,5 +1,28 @@
 # @savvy-web/silk
 
+## 5.1.21
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/changesets | dependency | updated | 0.17.0 | 0.17.2 |
+| @effected/git | dependency | updated | 0.44.0 | 0.45.0 |
+| @effected/npm | dependency | updated | 0.38.0 | 0.38.1 |
+| @effected/workspaces | dependency | updated | 0.52.0 | 0.52.2 |
+| @savvy-web/changelog | dependency | updated | 1.0.50 | 1.0.51 |
+| @savvy-web/cli | dependency | updated | 3.9.12 | 3.9.13 |
+| @savvy-web/mcp | dependency | updated | 3.7.6 | 3.7.7 |
+| @savvy-web/silk-effects | dependency | updated | 15.0.3 | 15.0.4 |
+
+[#968][#968]
+
+### Thanks
+
+Thanks to [@spencerbeggs](https://github.com/spencerbeggs) for their contributions!
+
+[#968]: https://github.com/savvy-web/systems/pull/968
+
 ## 5.1.20
 
 ### Dependencies
