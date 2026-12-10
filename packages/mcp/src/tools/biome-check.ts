@@ -212,7 +212,7 @@ const BIOME_REMEDIATION: Remediation = {
 
 /** Remediation when Biome itself fails (not "lint issues found", which is a result). */
 const BIOME_FAILED_REMEDIATION: Remediation = {
-	hint: "Biome did not complete; the message carries its stderr. Fix the configuration or invocation and retry.",
+	hint: "Biome did not complete. A non-zero exit above 1 carries its stderr in the message; a run that could not start, was killed or overflowed its output cap names only the failure. Fix the configuration or invocation and retry.",
 };
 
 /** Build a {@link BiomeFailed} from a spawn error or a non-lint exit status. */
