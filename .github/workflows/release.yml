@@ -14,7 +14,7 @@ on:
         default: false
 
 concurrency:
-  group: release-${{ github.event.pull_request.number || github.sha }}
+  group: release-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
