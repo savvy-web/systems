@@ -1,5 +1,17 @@
 # @savvy-web/ai-plugins
 
+## 4.8.4
+
+### Bug Fixes
+
+- The plugin's MCP launcher pins `@savvy-web/mcp` 3.7.7, the current release, in place of the stale 3.7.6 stamp [#974][#974]
+
+### Thanks
+
+Thanks to [@spencerbeggs](https://github.com/spencerbeggs) for their contributions!
+
+[#974]: https://github.com/savvy-web/systems/pull/974
+
 ## 4.8.3
 
 ### Bug Fixes

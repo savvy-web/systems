@@ -1,5 +1,21 @@
 # @savvy-web/templates
 
+## 2.0.13
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/package-json | dependency | updated | ^0.35.4 | ^0.35.5 |
+
+[#974][#974]
+
+### Thanks
+
+Thanks to [@spencerbeggs](https://github.com/spencerbeggs) for their contributions!
+
+[#974]: https://github.com/savvy-web/systems/pull/974
+
 ## 2.0.12
 
 ### Dependencies
