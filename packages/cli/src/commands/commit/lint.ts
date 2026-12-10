@@ -57,7 +57,7 @@ export function runCommitlintEdit(root: string, file: string) {
 				}),
 			),
 			Effect.catch((error) =>
-				Effect.succeed<CommitlintEditResult>({ passed: false, stdout: "", stderr: error.message }),
+				Effect.succeed<CommitlintEditResult>({ passed: false, stdout: "", stderr: error.messageWithOutput() }),
 			),
 		);
 	});

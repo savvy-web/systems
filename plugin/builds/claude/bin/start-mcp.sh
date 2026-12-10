@@ -34,6 +34,6 @@ fi
 # against, never whatever the registry serves today. Stamped from
 # packages/mcp/package.json by scripts/stamp-mcp-version.mjs on every
 # `pnpm run build`; do not edit by hand.
-SAVVY_MCP_VERSION="3.7.6"
+SAVVY_MCP_VERSION="3.7.7"
 
 server_exec_bin savvy-mcp "@savvy-web/mcp@${SAVVY_MCP_VERSION}" --install @savvy-web/silk "$@"

@@ -27,7 +27,7 @@ import { gitListChangesetFilesAtRef } from "../../src/changesets/utils/git.js";
  * I/O and wins, and the virtual sleep arm simply never fires. The 30s guard
  * goes inert under TestClock rather than stalling the test.
  */
-const GitLive = GitService.layer.pipe(Layer.provide(NodeServices.layer));
+const GitLive = Layer.provideMerge(GitService.layer, NodeServices.layer);
 
 function git(cwd: string, ...args: string[]): string {
 	return execFileSync("git", args, {
@@ -74,13 +74,15 @@ layer(GitLive)("gitListChangesetFilesAtRef", (it) => {
 
 	it.effect("tolerantly resolves to an empty set (never throws) when cwd is not a git repo", () =>
 		Effect.gen(function* () {
-			const dir = mkdtempSync(join(tmpdir(), "git-list-changesets-norepo-"));
+			// GIT_CEILING_DIRECTORIES keeps git from finding a repository above the
+			// temporary directory, wherever the test runs.
+			const { cwd: dir, runOptions } = yield* GitFixture.outsideRepository;
 			mkdirSync(join(dir, ".changeset"), { recursive: true });
 			writeFileSync(join(dir, ".changeset", "whatever.md"), ["---", '"@x/a": patch', "---", ""].join("\n"));
 
-			const result = yield* gitListChangesetFilesAtRef(dir, "HEAD");
+			const result = yield* GitService.withRunOptions(gitListChangesetFilesAtRef(dir, "HEAD"), runOptions);
 			expect(result).toEqual(new Set());
-		}),
+		}).pipe(Effect.scoped),
 	);
 
 	it.effect("tolerantly resolves to an empty set when the ref does not exist in a real repo", () =>
