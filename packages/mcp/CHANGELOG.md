@@ -1,5 +1,33 @@
 # @savvy-web/mcp
 
+## 3.7.8
+
+### Bug Fixes
+
+- `biome_check` no longer promises Biome's stderr when Biome could not start, was killed or overflowed its output cap; only a failing exit status carries it [#974][#974]
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/changesets | dependency | updated | 0.17.2 | 0.18.0 |
+| @effected/commands | dependency | updated | 0.26.0 | 0.27.0 |
+| @effected/git | dependency | updated | 0.45.0 | 0.46.0 |
+| @effected/markdown | dependency | updated | 0.38.0 | 0.39.0 |
+| @effected/markdown-lint | dependency | updated | 0.5.1 | 0.5.2 |
+| @effected/mcp-kit | dependency | updated | 0.23.0 | 0.23.1 |
+| @effected/npm | dependency | updated | 0.38.1 | 0.39.0 |
+| @effected/workspaces | dependency | updated | 0.52.2 | 0.52.3 |
+| @savvy-web/silk-effects | dependency | updated | 15.0.4 | 15.0.5 |
+
+[#974][#974]
+
+### Thanks
+
+Thanks to [@spencerbeggs](https://github.com/spencerbeggs) for their contributions!
+
+[#974]: https://github.com/savvy-web/systems/pull/974
+
 ## 3.7.7
 
 ### Dependencies

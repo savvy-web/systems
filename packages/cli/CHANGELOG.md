@@ -1,5 +1,33 @@
 # @savvy-web/cli
 
+## 3.9.14
+
+### Bug Fixes
+
+- `savvy commit lint` again shows commitlint's own output when the commitlint process fails to run, is killed or overflows its output cap; the updated command runner no longer puts that output in the error message [#974][#974]
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/changesets | dependency | updated | 0.17.2 | 0.18.0 |
+| @effected/cli-kit | dependency | updated | 0.41.1 | 0.41.2 |
+| @effected/commands | dependency | updated | 0.26.0 | 0.27.0 |
+| @effected/git | dependency | updated | 0.45.0 | 0.46.0 |
+| @effected/markdown | dependency | updated | 0.38.0 | 0.39.0 |
+| @effected/markdown-lint | dependency | updated | 0.5.1 | 0.5.2 |
+| @effected/npm | dependency | updated | 0.38.1 | 0.39.0 |
+| @effected/workspaces | dependency | updated | 0.52.2 | 0.52.3 |
+| @savvy-web/silk-effects | dependency | updated | 15.0.4 | 15.0.5 |
+
+[#974][#974]
+
+### Thanks
+
+Thanks to [@spencerbeggs](https://github.com/spencerbeggs) for their contributions!
+
+[#974]: https://github.com/savvy-web/systems/pull/974
+
 ## 3.9.13
 
 ### Dependencies

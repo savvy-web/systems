@@ -1,5 +1,28 @@
 # @savvy-web/changelog
 
+## 1.0.52
+
+### Dependencies
+
+| Dependency | Type | Action | From | To |
+| --- | --- | --- | --- | --- |
+| @effected/changesets | dependency | updated | 0.17.2 | 0.18.0 |
+| @effected/commands | dependency | updated | 0.26.0 | 0.27.0 |
+| @effected/git | dependency | updated | 0.45.0 | 0.46.0 |
+| @effected/markdown | dependency | updated | 0.38.0 | 0.39.0 |
+| @effected/markdown-lint | dependency | updated | 0.5.1 | 0.5.2 |
+| @effected/npm | dependency | updated | 0.38.1 | 0.39.0 |
+| @effected/workspaces | dependency | updated | 0.52.2 | 0.52.3 |
+| @savvy-web/silk-effects | dependency | updated | 15.0.4 | 15.0.5 |
+
+[#974][#974]
+
+### Thanks
+
+Thanks to [@spencerbeggs](https://github.com/spencerbeggs) for their contributions!
+
+[#974]: https://github.com/savvy-web/systems/pull/974
+
 ## 1.0.51
 
 ### Dependencies
