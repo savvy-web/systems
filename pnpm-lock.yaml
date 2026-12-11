@@ -762,7 +762,7 @@ importers:
         specifier: catalog:effected
         version: 26.6.11
       rolldown-pnpm-config:
-        specifier: ^4.2.8
+        specifier: ^4.2.9
         version: 4.2.9(@effected/markdown-lint@0.5.2(@effected/toml@0.24.0(effect@4.2.1))(effect@4.2.1))(@effected/markdown@0.39.0(@effected/jsonc@0.27.0(effect@4.2.1))(@effected/toml@0.24.0(effect@4.2.1))(@effected/yaml@0.34.0(effect@4.2.1))(effect@4.2.1))(@types/react@19.3.3)(redis@6.4.0)(rolldown@1.4.0)
       typescript:
         specifier: catalog:effected
@@ -1078,7 +1078,7 @@ importers:
         specifier: catalog:effected
         version: 4.2.1
       pluginfinity:
-        specifier: ^0.8.7
+        specifier: ^0.8.8
         version: 0.8.8(@effected/jsonc@0.27.0(effect@4.2.1))(@effected/toml@0.24.0(effect@4.2.1))(@effected/yaml@0.34.0(effect@4.2.1))(@types/react@19.3.3)(ink@8.0.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(redis@6.4.0)
       vitest:
         specifier: catalog:vitest
