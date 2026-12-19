@@ -19,4 +19,4 @@ Please include:
 
 We will acknowledge receipt within 72 hours and provide updates as we investigate. We appreciate responsible disclosure and will credit reporters in release notes unless anonymity is requested.
 
-You can also report vulnerabilities through [GitHub Security Advisories](https://github.com/savvy-web/systems/security/advisories/new).
+You can also report vulnerabilities through [GitHub Security Advisories](https://github.com/savvy-web/silk/security/advisories/new).
