@@ -1,8 +1,0 @@
-{
-	"name": "@fixture/private-access-no-build",
-	"version": "1.0.0",
-	"private": true,
-	"publishConfig": {
-		"access": "public"
-	}
-}

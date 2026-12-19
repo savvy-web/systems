@@ -1,4 +1,0 @@
-{
-	"changelog": ["@savvy-web/silk/changesets/changelog", {}],
-	"privatePackages": { "version": false, "tag": true }
-}

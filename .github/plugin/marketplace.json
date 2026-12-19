@@ -16,15 +16,15 @@
 				"name": "C. Spencer Beggs",
 				"url": "https://savvyweb.systems"
 			},
-			"homepage": "https://github.com/savvy-web/systems",
+			"homepage": "https://github.com/savvy-web/silk",
 			"keywords": ["silk-suite", "changesets", "commitlint", "biome", "code-quality", "turborepo"],
 			"license": "MIT",
-			"repository": "https://github.com/savvy-web/systems",
+			"repository": "https://github.com/savvy-web/silk",
 			"source": {
 				"source": "github",
-				"repo": "savvy-web/systems",
+				"repo": "savvy-web/silk",
 				"path": "plugin/builds/copilot",
-				"sha": "30d38b86842824850ad8fda1019fe32d7da2078d"
+				"sha": "50bb14c274fdd67714948cb04ef3759e01e2006e"
 			}
 		}
 	]

@@ -1,8 +1,0 @@
-{
-	"name": "@scope/pkg-c",
-	"version": "1.0.0",
-	"private": true,
-	"publishConfig": {
-		"access": "public"
-	}
-}

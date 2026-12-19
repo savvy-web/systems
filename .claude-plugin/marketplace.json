@@ -15,9 +15,9 @@
 			"name": "silk",
 			"source": {
 				"path": "plugin/builds/claude",
-				"sha": "30d38b86842824850ad8fda1019fe32d7da2078d",
+				"sha": "50bb14c274fdd67714948cb04ef3759e01e2006e",
 				"source": "git-subdir",
-				"url": "https://github.com/savvy-web/systems.git"
+				"url": "https://github.com/savvy-web/silk.git"
 			},
 			"tags": ["silk-suite", "changesets", "commitlint", "biome", "code-quality"]
 		}

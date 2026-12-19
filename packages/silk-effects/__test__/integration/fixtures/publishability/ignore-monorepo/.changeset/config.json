@@ -1,5 +1,0 @@
-{
-	"changelog": ["@savvy-web/silk/changesets/changelog", {}],
-	"ignore": ["@libraries/*", "@rspress/*"],
-	"privatePackages": { "version": true, "tag": true }
-}
