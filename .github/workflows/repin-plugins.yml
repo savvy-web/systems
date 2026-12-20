@@ -53,7 +53,5 @@ jobs:
           sha: ${{ inputs.sha }}
           path: ${{ inputs.path }}
           json: ${{ github.event_name == 'workflow_dispatch' && inputs.json || github.event.client_payload.json }}
-          # main's "workflow" ruleset restricts PRs to allowed_merge_methods: [squash] —
-          # rebase/merge are rejected by the auto-merge GraphQL call at runtime.
-          # auto-merge: "squash"
+          # Commits straight to main, as the App. No ruleset on main requires a pull request.
           mode: "commit"
