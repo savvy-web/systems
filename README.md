@@ -21,6 +21,12 @@ GitHub Copilot reads the same marketplace from `.github/plugin/marketplace.json`
 | `.github/plugin/marketplace.json` | The GitHub Copilot marketplace. Its `silk` entry is a `github` source at `plugin/builds/copilot` in savvy-web/silk. |
 | `.github/workflows/repin-plugins.yml` | Moves each entry's `sha` to a new release commit. A Silk release sends it a `plugin-release` dispatch; it can also be run by hand. |
 
+## Making a change
+
+Open a pull request against `main`. CodeQL, which scans the workflow, is the only check that has to pass.
+
+Do not edit a `sha` by hand. `repin-plugins.yml` sets both entries when Silk releases and commits straight to `main`.
+
 ## Where everything else went
 
 The packages this repository used to publish moved to savvy-web/silk, which releases them together at one version:
