@@ -15,7 +15,7 @@
 			"name": "silk",
 			"source": {
 				"path": "plugin/builds/claude",
-				"sha": "caccde6120839743be23f01a2244bca35599ffbc",
+				"sha": "524c895c3b4b55a75da007b0073be3a243452d7a",
 				"source": "git-subdir",
 				"url": "https://github.com/savvy-web/silk.git"
 			},
